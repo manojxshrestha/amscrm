@@ -1,0 +1,937 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// Cross-cutting key-value settings (tax rates, currency, feature flags, etc.).
+model SystemSetting {
+  key         String   @id
+  value       Json
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("system_settings")
+}
+
+/// Website → CRM webhook delivery record (idempotency + audit).
+/// One row per accepted Idempotency-Key; replays return the original leadId.
+model WebhookEvent {
+  id             String   @id @default(cuid())
+  /// Client-supplied Idempotency-Key (or hash of payload when absent)
+  idempotencyKey String   @unique
+  /// HMAC signature timestamp (unix seconds) at acceptance time
+  signatureTs    Int?
+  leadId         String?
+  /// accepted | duplicate | rejected
+  status         String   @default("accepted")
+  /// Remote IP for audit
+  ip             String?
+  /// Payload hash (sha256) for duplicate-content detection
+  payloadHash    String?
+  createdAt      DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([payloadHash])
+  @@map("webhook_events")
+}
+
+/// In-app notification for a user. Channel delivery (email, etc.) can fan out later.
+model Notification {
+  id        String    @id @default(cuid())
+  /// Recipient user
+  userId    String
+  /// Event type key (see notifications/constants.ts)
+  type      String
+  title     String
+  body      String?
+  /// In-app route to open (e.g. /leads/xyz)
+  link      String?
+  /// Optional related entity (lead, order, ...)
+  entityType String?
+  entityId   String?
+  /// null = unread
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt])
+  @@index([userId, createdAt])
+  @@map("notifications")
+}
+
+/// Immutable audit trail for important operations. No update/delete APIs exist for this table.
+model AuditLog {
+  id         String   @id @default(cuid())
+  /// Acting user; null for anonymous (e.g. failed login, webhook)
+  userId     String?
+  email      String?
+  /// login.success | login.failure | lead.status_change | ...
+  action     String
+  entityType String?
+  entityId   String?
+  /// Previous values (JSON)
+  before     Json?
+  /// New values (JSON)
+  after      Json?
+  ip         String?
+  requestId  String?
+  /// HTTP method / route context where applicable
+  context    String?
+  createdAt  DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([action, createdAt])
+  @@index([entityType, entityId])
+  @@index([userId, createdAt])
+  @@map("audit_logs")
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  name         String?
+  passwordHash String
+  isActive     Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  roles            UserRole[]
+  leadsAssigned    Lead[]         @relation("LeadAssignedTo")
+  leadsOwned       Lead[]         @relation("LeadOwnedBy")
+  leadsCreated     Lead[]         @relation("LeadCreatedBy")
+  activities       LeadActivity[]
+  followUpsAssigned FollowUp[]    @relation("FollowUpAssignedTo")
+  followUpsCreated  FollowUp[]    @relation("FollowUpCreatedBy")
+  customersAssigned Customer[]    @relation("CustomerAssignedTo")
+  customersCreated  Customer[]    @relation("CustomerCreatedBy")
+  customerActivities CustomerActivity[]
+  quotesCreated      Quote[]         @relation("QuoteCreatedBy")
+  quotesAssigned     Quote[]         @relation("QuoteAssignedTo")
+  quoteRevisions     QuoteRevision[]
+  quoteActivities    QuoteActivity[]
+  ordersCreated      Order[]         @relation("OrderCreatedBy")
+  ordersAssigned     Order[]         @relation("OrderAssignedTo")
+  orderStatusEvents  OrderStatusHistory[]
+  staffProfile       Staff?
+  attendanceCorrections Attendance[]  @relation("AttendanceCorrectedBy")
+  leaveDecisions     LeaveRequest[]  @relation("LeaveDecidedBy")
+  tasksAssigned      Task[]          @relation("TaskAssignedTo")
+  tasksCreated       Task[]          @relation("TaskCreatedBy")
+  taskComments       TaskComment[]
+  ticketsAssigned    Ticket[]        @relation("TicketAssignedTo")
+  ticketsCreated     Ticket[]        @relation("TicketCreatedBy")
+  ticketComments     TicketComment[]
+  notifications      Notification[]
+  auditLogs          AuditLog[]
+
+  @@map("users")
+}
+
+/// Organizational department (admin-managed).
+model Department {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  staff Staff[]
+
+  @@map("departments")
+}
+
+/// Staff member profile linked to a User (HR data; permission-gated).
+model Staff {
+  id             String    @id @default(cuid())
+  userId         String    @unique
+  employeeNumber String?   @unique
+  firstName      String
+  lastName       String?
+  departmentId   String?
+  position       String?
+  /// active | inactive | resigned | suspended
+  employmentStatus String  @default("active")
+  joiningDate    DateTime?
+  leavingDate    DateTime?
+  managerId      String?
+  phone          String?
+  emergencyContact String?
+  /// Private HR notes — staff.update / HR permissions only.
+  notes          String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  department Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  manager    Staff?      @relation("StaffManager", fields: [managerId], references: [id], onDelete: SetNull)
+  directReports Staff[]   @relation("StaffManager")
+
+  attendance    Attendance[]
+  leaveRequests LeaveRequest[] @relation("LeaveStaff")
+
+  @@index([departmentId])
+  @@index([employmentStatus])
+  @@map("staff")
+}
+
+/// Daily attendance record. Corrections require attendance.manage and are audited.
+model Attendance {
+  id             String    @id @default(cuid())
+  staffId        String
+  date           DateTime  @db.Date
+  checkIn        DateTime?
+  checkOut       DateTime?
+  /// present | late | early_leave | missing | corrected
+  status         String    @default("present")
+  workMinutes    Int?
+  lateMinutes    Int?
+  earlyLeaveMinutes Int?
+  notes          String?
+  correctedById  String?
+  correctionReason String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  staff       Staff @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  correctedBy User? @relation("AttendanceCorrectedBy", fields: [correctedById], references: [id], onDelete: SetNull)
+
+  @@unique([staffId, date])
+  @@index([date])
+  @@index([staffId, date])
+  @@map("attendance")
+}
+
+/// Leave type (admin-managed): annual, sick, etc.
+model LeaveType {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  /// paid | unpaid
+  payType     String   @default("paid")
+  defaultDays Int?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  requests LeaveRequest[]
+
+  @@map("leave_types")
+}
+
+/// Leave request with approval workflow. Decisions auditable (decidedById + decidedAt).
+model LeaveRequest {
+  id            String    @id @default(cuid())
+  staffId       String
+  leaveTypeId   String
+  startDate     DateTime  @db.Date
+  endDate       DateTime  @db.Date
+  reason        String?
+  /// pending | approved | rejected | cancelled
+  status        String    @default("pending")
+  decidedById   String?
+  decidedAt     DateTime?
+  decisionNotes String?
+  cancelledAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  staff     Staff     @relation("LeaveStaff", fields: [staffId], references: [id], onDelete: Cascade)
+  leaveType LeaveType @relation(fields: [leaveTypeId], references: [id], onDelete: Restrict)
+  decidedBy User?     @relation("LeaveDecidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
+
+  @@index([staffId, startDate])
+  @@index([status])
+  @@index([leaveTypeId])
+  @@map("leave_requests")
+}
+
+/// Customer account (company or individual). Soft delete/archive; history retained.
+model Customer {
+  id          String    @id @default(cuid())
+  name        String
+  type        String    @default("company") // company | individual
+  status      String    @default("active") // active | prospect | inactive
+  email       String?
+  phone       String?
+  website     String?
+  taxId       String?
+  industry    String?
+
+  billingAddressLine1 String?
+  billingAddressLine2 String?
+  billingCity         String?
+  billingPostalCode   String?
+  billingCountry      String?
+
+  deliveryAddressLine1 String?
+  deliveryAddressLine2 String?
+  deliveryCity         String?
+  deliveryPostalCode   String?
+  deliveryCountry      String?
+
+  notes        String?
+  assignedToId String?
+  createdById  String?
+  archivedAt   DateTime?
+  deletedAt    DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  assignedTo User?   @relation("CustomerAssignedTo", fields: [assignedToId], references: [id], onDelete: SetNull)
+  createdBy  User?   @relation("CustomerCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  contacts   Contact[]
+  activities CustomerActivity[]
+  leads      Lead[]
+  quotes     Quote[]
+  orders     Order[]
+  tasks      Task[]
+  tickets    Ticket[]
+
+  @@index([status])
+  @@index([assignedToId])
+  @@index([createdAt])
+  @@index([deletedAt])
+  @@map("customers")
+}
+
+/// Contact person belonging to a customer (multiple per customer).
+model Contact {
+  id          String    @id @default(cuid())
+  customerId  String
+  firstName   String
+  lastName    String?
+  email       String?
+  phone       String?
+  role        String?
+  isPrimary   Boolean   @default(false)
+  notes       String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  quotes   Quote[]
+  orders   Order[]
+  tickets  Ticket[]
+
+  @@index([customerId])
+  @@map("contacts")
+}
+
+model CustomerActivity {
+  id          String   @id @default(cuid())
+  customerId  String
+  type        String
+  title       String
+  description String?
+  metadata    Json?
+  userId      String?
+  createdAt   DateTime @default(now())
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  user     User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([customerId, createdAt])
+  @@map("customer_activities")
+}
+
+/// Admin-managed product category (not hard-coded). Optional parent for subcategories.
+model ProductCategory {
+  id          String    @id @default(cuid())
+  name        String
+  slug        String    @unique
+  description String?
+  parentId    String?
+  sortOrder   Int       @default(0)
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  parent   ProductCategory?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children ProductCategory[] @relation("CategoryTree")
+  products Product[]
+
+  @@index([parentId])
+  @@index([isActive])
+  @@map("product_categories")
+}
+
+/// Catalogue product. Custom-made or off-the-shelf. Soft delete/archive; history retained.
+model Product {
+  id          String    @id @default(cuid())
+  sku         String    @unique
+  name        String
+  description String?
+  /// custom | off_the_shelf
+  productType String    @default("off_the_shelf")
+  categoryId  String?
+  subcategory String?
+  /// Common packaging material hint (e.g. corrugated, kraft). Full detail in customAttributes.
+  material    String?
+  /// Common dimensions in mm (null when not applicable).
+  lengthMm    Float?
+  widthMm     Float?
+  heightMm    Float?
+  /// Flexible packaging-specific attributes (printing, finishing, handle, etc.).
+  customAttributes Json?
+  /// Unit price hint in EUR (quotes/orders remain source of truth).
+  priceEur    Decimal?  @db.Decimal(12, 2)
+  currency    String    @default("EUR")
+  minOrderQty Int?
+  /// in_stock | made_to_order | discontinued
+  availability String   @default("made_to_order")
+  isActive    Boolean   @default(true)
+  notes       String?
+  archivedAt  DateTime?
+  deletedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  category     ProductCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  specifications ProductSpecification[]
+  files         ProductFile[]
+  quoteItems    QuoteItem[]
+  orderItems    OrderItem[]
+
+  @@index([categoryId])
+  @@index([productType])
+  @@index([isActive])
+  @@index([createdAt])
+  @@index([deletedAt])
+  @@map("products")
+}
+
+/// Flexible key/value specification rows for a product (extensible without schema changes).
+model ProductSpecification {
+  id        String   @id @default(cuid())
+  productId String
+  key       String
+  label     String
+  value     String?
+  group     String?
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, key])
+  @@index([productId])
+  @@map("product_specifications")
+}
+
+/// File metadata for product images/documents. Storage backend pluggable (MinIO/S3 later).
+model ProductFile {
+  id         String   @id @default(cuid())
+  productId  String
+  kind       String   @default("image") // image | document | artwork
+  fileName   String
+  mimeType   String?
+  sizeBytes  Int?
+  storageKey String?
+  url        String?
+  createdAt  DateTime @default(now())
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+  @@map("product_files")
+}
+
+/// Quotation. Statuses configurable strings. Finalized quotes get revisions, not silent edits.
+model Quote {
+  id          String    @id @default(cuid())
+  quoteNumber String    @unique
+  /// draft | sent | viewed | negotiation | accepted | rejected | expired | cancelled
+  status      String    @default("draft")
+  version     Int       @default(1)
+
+  customerId  String
+  contactId   String?
+  leadId      String?
+  assignedToId String?
+  createdById String?
+
+  currency    String    @default("EUR")
+  subtotal    Decimal   @default(0) @db.Decimal(14, 2)
+  discountTotal Decimal @default(0) @db.Decimal(14, 2)
+  taxTotal    Decimal   @default(0) @db.Decimal(14, 2)
+  total       Decimal   @default(0) @db.Decimal(14, 2)
+  /// Tax rate applied at quote level as percentage (configurable; not hard-coded business rule).
+  taxRatePercent Decimal @default(0) @db.Decimal(6, 2)
+
+  notes       String?
+  internalNotes String?
+  terms       String?
+  validUntil  DateTime?
+
+  sentAt      DateTime?
+  acceptedAt  DateTime?
+  rejectedAt  DateTime?
+  expiresAt   DateTime?
+  cancelledAt DateTime?
+
+  /// Set when converted to an order (Phase 9); prevents double conversion.
+  orderId     String?
+  convertedAt DateTime?
+
+  archivedAt  DateTime?
+  deletedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  contact    Contact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  lead       Lead?    @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  assignedTo User?    @relation("QuoteAssignedTo", fields: [assignedToId], references: [id], onDelete: SetNull)
+  createdBy  User?    @relation("QuoteCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  items     QuoteItem[]
+  revisions QuoteRevision[]
+  activities QuoteActivity[]
+  order      Order?
+  tasks     Task[]
+  tickets   Ticket[]
+
+  @@index([customerId])
+  @@index([status])
+  @@index([assignedToId])
+  @@index([leadId])
+  @@index([createdAt])
+  @@index([deletedAt])
+  @@map("quotes")
+}
+
+/// Line item on a quotation. Snapshot of product + custom packaging specs at quote time.
+model QuoteItem {
+  id          String   @id @default(cuid())
+  quoteId     String
+  productId   String?
+  /// Free-text line when no catalogue product (custom one-off).
+  description String
+  /// Flexible packaging-specific attributes captured on the line (JSONB).
+  specification Json?
+  quantity    Int      @default(1)
+  unitPrice   Decimal  @db.Decimal(12, 2)
+  /// Percentage discount for this line (0–100).
+  discountPercent Decimal @default(0) @db.Decimal(6, 2)
+  /// Line total after discount, before tax (qty * unitPrice * (1 - discount/100)).
+  lineTotal   Decimal  @default(0) @db.Decimal(14, 2)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  quote   Quote   @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([quoteId])
+  @@map("quote_items")
+}
+
+/// Immutable snapshot of a quote when status/version changes (do not silently modify finalized quotes).
+model QuoteRevision {
+  id          String   @id @default(cuid())
+  quoteId     String
+  version     Int
+  /// Status at the time of this revision snapshot.
+  status      String
+  reason      String?
+  /// Full JSON snapshot of header + items at revision time.
+  snapshot    Json
+  userId      String?
+  createdAt   DateTime @default(now())
+
+  quote Quote @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  user  User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([quoteId, version])
+  @@index([quoteId])
+  @@map("quote_revisions")
+}
+
+/// Activity/audit trail for a quotation (send, status change, revision, conversion).
+model QuoteActivity {
+  id          String   @id @default(cuid())
+  quoteId     String
+  type        String
+  title       String
+  description String?
+  metadata    Json?
+  userId      String?
+  createdAt   DateTime @default(now())
+
+  quote Quote @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  user  User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([quoteId, createdAt])
+  @@map("quote_activities")
+}
+
+/// Customer order. Lifecycle: new → confirmed → processing → production → ready → delivered → completed (+ cancelled / on_hold).
+model Order {
+  id         String    @id @default(cuid())
+  orderNumber String   @unique
+  /// new | confirmed | processing | production | ready | delivered | completed | cancelled | on_hold
+  status     String    @default("new")
+
+  customerId String
+  contactId  String?
+  quoteId    String?   @unique
+  assignedToId String?
+  createdById String?
+
+  currency   String    @default("EUR")
+  subtotal   Decimal   @default(0) @db.Decimal(14, 2)
+  discountTotal Decimal @default(0) @db.Decimal(14, 2)
+  taxTotal   Decimal   @default(0) @db.Decimal(14, 2)
+  total      Decimal   @default(0) @db.Decimal(14, 2)
+  taxRatePercent Decimal @default(0) @db.Decimal(6, 2)
+
+  deliveryAddressLine1 String?
+  deliveryAddressLine2 String?
+  deliveryCity         String?
+  deliveryPostalCode   String?
+  deliveryCountry      String?
+  requiredDate DateTime?
+  notes       String?
+  internalNotes String?
+
+  confirmedAt DateTime?
+  productionAt DateTime?
+  readyAt     DateTime?
+  deliveredAt DateTime?
+  completedAt DateTime?
+  cancelledAt DateTime?
+  onHoldAt    DateTime?
+
+  archivedAt  DateTime?
+  deletedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  contact    Contact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  quote      Quote?   @relation(fields: [quoteId], references: [id], onDelete: SetNull)
+  assignedTo User?    @relation("OrderAssignedTo", fields: [assignedToId], references: [id], onDelete: SetNull)
+  createdBy  User?    @relation("OrderCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  items         OrderItem[]
+  statusHistory OrderStatusHistory[]
+  tasks         Task[]
+  tickets       Ticket[]
+
+  @@index([customerId])
+  @@index([status])
+  @@index([assignedToId])
+  @@index([quoteId])
+  @@index([createdAt])
+  @@index([deletedAt])
+  @@map("orders")
+}
+
+/// Order line item (snapshot from quote or created directly).
+model OrderItem {
+  id          String   @id @default(cuid())
+  orderId     String
+  productId   String?
+  quoteItemId String?
+  description String
+  specification Json?
+  quantity    Int      @default(1)
+  unitPrice   Decimal  @db.Decimal(12, 2)
+  discountPercent Decimal @default(0) @db.Decimal(6, 2)
+  lineTotal   Decimal  @default(0) @db.Decimal(14, 2)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  order   Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@map("order_items")
+}
+
+/// Immutable status change history for orders (never silent status edits).
+model OrderStatusHistory {
+  id        String   @id @default(cuid())
+  orderId   String
+  fromStatus String?
+  toStatus  String
+  reason    String?
+  userId    String?
+  createdAt DateTime @default(now())
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  user  User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([orderId, createdAt])
+  @@map("order_status_history")
+}
+
+/// Sales lead / enquiry. Statuses are configurable strings (not enums).
+model Lead {
+  id          String    @id @default(cuid())
+  title       String
+  status      String    @default("new")
+  source      String?
+  priority    String    @default("medium")
+
+  contactName String?
+  email       String?
+  phone       String?
+  company     String?
+
+  requirementNotes String?
+  notes            String?
+
+  customerId   String?
+  assignedToId String?
+  ownerId      String?
+  createdById  String?
+
+  followUpAt DateTime?
+  lostReason String?
+  lostAt     DateTime?
+  lostNotes  String?
+
+  archivedAt DateTime?
+  deletedAt  DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  customer   Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  assignedTo User? @relation("LeadAssignedTo", fields: [assignedToId], references: [id], onDelete: SetNull)
+  owner      User? @relation("LeadOwnedBy", fields: [ownerId], references: [id], onDelete: SetNull)
+  createdBy  User? @relation("LeadCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  activities LeadActivity[]
+  followUps  FollowUp[]
+  quotes     Quote[]
+  tasks      Task[]
+  tickets    Ticket[]
+
+  @@index([status])
+  @@index([assignedToId])
+  @@index([customerId])
+  @@index([createdAt])
+  @@index([deletedAt])
+  @@map("leads")
+}
+
+model LeadActivity {
+  id          String   @id @default(cuid())
+  leadId      String
+  type        String
+  title       String
+  description String?
+  metadata    Json?
+  userId      String?
+  createdAt   DateTime @default(now())
+
+  lead Lead  @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([leadId, createdAt])
+  @@map("lead_activities")
+}
+
+/// Scheduled follow-ups. Phase 5 links to leads; later phases can add customer/quote/order.
+model FollowUp {
+  id           String    @id @default(cuid())
+  type         String    @default("call")
+  title        String
+  notes        String?
+  status       String    @default("pending")
+  dueDate      DateTime
+  dueTime      String?
+  completedAt  DateTime?
+  leadId       String?
+  assignedToId String?
+  createdById  String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  lead       Lead? @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  assignedTo User? @relation("FollowUpAssignedTo", fields: [assignedToId], references: [id], onDelete: SetNull)
+  createdBy  User? @relation("FollowUpCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([status, dueDate])
+  @@index([assignedToId])
+  @@index([leadId])
+  @@map("follow_ups")
+}
+
+/// Internal task. Linkable to lead / customer / quote / order / ticket. Soft delete.
+model Task {
+  id          String    @id @default(cuid())
+  title       String
+  description String?
+  /// todo | in_progress | blocked | completed | cancelled
+  status      String    @default("todo")
+  /// low | medium | high | urgent
+  priority    String    @default("medium")
+  dueDate     DateTime?
+  assignedToId String?
+  createdById String?
+  leadId      String?
+  customerId  String?
+  quoteId     String?
+  orderId     String?
+  ticketId    String?
+  completedAt DateTime?
+  deletedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  assignedTo User?    @relation("TaskAssignedTo", fields: [assignedToId], references: [id], onDelete: SetNull)
+  createdBy  User?    @relation("TaskCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  lead       Lead?    @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  customer   Customer? @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  quote      Quote?   @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  order      Order?   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  ticket     Ticket?  @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  comments TaskComment[]
+
+  @@index([status])
+  @@index([priority])
+  @@index([assignedToId])
+  @@index([dueDate])
+  @@index([leadId])
+  @@index([customerId])
+  @@index([quoteId])
+  @@index([orderId])
+  @@index([ticketId])
+  @@index([deletedAt])
+  @@map("tasks")
+}
+
+model TaskComment {
+  id        String   @id @default(cuid())
+  taskId    String
+  body      String
+  userId    String?
+  createdAt DateTime @default(now())
+
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([taskId, createdAt])
+  @@map("task_comments")
+}
+
+/// Customer/internal ticket. Numbered TK-xxxx. Soft delete; history retained.
+model Ticket {
+  id          String    @id @default(cuid())
+  ticketNumber String   @unique
+  subject     String
+  description String?
+  /// open | in_progress | waiting | resolved | closed
+  status      String    @default("open")
+  /// low | medium | high | urgent
+  priority    String    @default("medium")
+  assignedToId String?
+  createdById String?
+  customerId  String?
+  contactId   String?
+  leadId      String?
+  quoteId     String?
+  orderId     String?
+  /// internal | customer — who raised it
+  source      String    @default("internal")
+  resolution  String?
+  internalNotes String?
+  resolvedAt  DateTime?
+  closedAt    DateTime?
+  deletedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  assignedTo User?    @relation("TicketAssignedTo", fields: [assignedToId], references: [id], onDelete: SetNull)
+  createdBy  User?    @relation("TicketCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  customer   Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  contact    Contact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  lead       Lead?    @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  quote      Quote?   @relation(fields: [quoteId], references: [id], onDelete: SetNull)
+  order      Order?   @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  comments TicketComment[]
+  tasks    Task[]
+
+  @@index([status])
+  @@index([priority])
+  @@index([assignedToId])
+  @@index([customerId])
+  @@index([createdAt])
+  @@index([deletedAt])
+  @@map("tickets")
+}
+
+model TicketComment {
+  id        String   @id @default(cuid())
+  ticketId  String
+  body      String
+  /// false = internal note (hidden from customer-facing views later)
+  isInternal Boolean @default(false)
+  userId    String?
+  createdAt DateTime @default(now())
+
+  ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  user   User?  @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([ticketId, createdAt])
+  @@map("ticket_comments")
+}
+
+model Role {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  isSystem    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  users       UserRole[]
+  permissions RolePermission[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id          String   @id @default(cuid())
+  code        String   @unique
+  description String?
+  createdAt   DateTime @default(now())
+
+  roles RolePermission[]
+
+  @@map("permissions")
+}
+
+model UserRole {
+  userId String
+  roleId String
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role   Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+  @@map("user_roles")
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}

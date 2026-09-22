@@ -1,0 +1,61 @@
+name: amsbox-crm
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: amsbox-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: amsbox
+      POSTGRES_PASSWORD: amsbox
+      POSTGRES_DB: amsbox_crm
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U amsbox -d amsbox_crm"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  minio:
+    image: minio/minio:latest
+    container_name: amsbox-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: amsbox
+      MINIO_ROOT_PASSWORD: amsboxsecret
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  app:
+    profiles: ["full"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: amsbox-app
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://amsbox:amsbox@postgres:5432/amsbox_crm
+      LOG_LEVEL: info
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
+    ports:
+      - "3000:3000"
+
+volumes:
+  postgres_data:
+  minio_data:
