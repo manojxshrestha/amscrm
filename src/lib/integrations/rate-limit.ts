@@ -65,6 +65,38 @@ export function resetRateLimits(): void {
   lastSweep = 0;
 }
 
+/** Check a key without recording a hit. */
+export function peekRateLimit(
+  key: string,
+  options: { limit: number; windowMs: number; now?: number },
+): RateLimitResult {
+  const now = options.now ?? Date.now();
+  const bucket = buckets.get(key);
+  if (!bucket) {
+    return { allowed: true, remaining: options.limit, retryAfterSeconds: 0 };
+  }
+  const active = bucket.timestamps.filter((t) => now - t < options.windowMs);
+  if (active.length >= options.limit) {
+    const oldest = active[0];
+    const retryAfterMs = options.windowMs - (now - oldest);
+    return {
+      allowed: false,
+      remaining: 0,
+      retryAfterSeconds: Math.max(1, Math.ceil(retryAfterMs / 1000)),
+    };
+  }
+  return {
+    allowed: true,
+    remaining: options.limit - active.length,
+    retryAfterSeconds: 0,
+  };
+}
+
+/** Clear a single key (e.g. after a successful login). */
+export function clearRateLimit(key: string): void {
+  buckets.delete(key);
+}
+
 export function getClientIp(headers: Headers, fallback = "unknown"): string {
   const fwd = headers.get("x-forwarded-for");
   if (fwd) {

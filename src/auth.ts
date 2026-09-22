@@ -1,15 +1,26 @@
-import NextAuth from "next-auth";
+import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { compare } from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { logger } from "@/lib/logger";
 import { recordAudit } from "@/lib/audit/service";
+import { getClientIp } from "@/lib/integrations/rate-limit";
+import {
+  checkLoginAllowed,
+  clearLoginFailures,
+  recordLoginFailure,
+} from "@/lib/auth/login-rate-limit";
 
 const credentialsSchema = z.object({
   email: z.string().email(),
   password: z.string().min(1),
 });
+
+/** Thrown when IP/email login throttling trips; surfaces as error=CredentialsSignin&code=rate_limited. */
+class RateLimitedError extends CredentialsSignin {
+  code = "rate_limited";
+}
 
 declare module "next-auth" {
   interface User {
@@ -73,21 +84,44 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
       },
-      async authorize(credentials) {
+      async authorize(credentials, request) {
         const parsed = credentialsSchema.safeParse(credentials);
         if (!parsed.success) {
           return null;
         }
 
         const { email, password } = parsed.data;
+        const ip = getClientIp(request.headers);
+
+        const throttle = checkLoginAllowed(ip, email);
+        if (!throttle.allowed) {
+          logger.warn(
+            { email, ip, blockedBy: throttle.blockedBy, retryAfterSeconds: throttle.retryAfterSeconds },
+            "auth_login_rate_limited",
+          );
+          await recordAudit({
+            email,
+            action: "login.rate_limited",
+            context: "credentials",
+            ip,
+            after: {
+              blockedBy: throttle.blockedBy,
+              retryAfterSeconds: throttle.retryAfterSeconds,
+            },
+          });
+          throw new RateLimitedError();
+        }
+
         const user = await loadUserWithPermissions(email);
 
         if (!user || !user.isActive) {
+          recordLoginFailure(ip, email);
           logger.warn({ email }, "auth_login_failed");
           await recordAudit({
             email,
             action: "login.failure",
             context: "credentials",
+            ip,
             after: { reason: user ? "inactive" : "not_found" },
           });
           return null;
@@ -95,16 +129,20 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
         const valid = await compare(password, user.passwordHash);
         if (!valid) {
+          recordLoginFailure(ip, email);
           logger.warn({ email }, "auth_login_failed");
           await recordAudit({
             userId: user.id,
             email: user.email,
             action: "login.failure",
             context: "credentials",
+            ip,
             after: { reason: "bad_password" },
           });
           return null;
         }
+
+        clearLoginFailures(ip, email);
 
         const roles = user.roles.map((ur) => ur.role.name);
         const permissions = [

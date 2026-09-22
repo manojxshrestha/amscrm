@@ -42,6 +42,9 @@ const ALL = [
   "tickets.create",
   "tickets.update",
   "tickets.delete",
+  "documents.view",
+  "documents.create",
+  "documents.delete",
   "staff.view",
   "staff.create",
   "staff.update",
@@ -84,6 +87,8 @@ const SALES = [
   "tickets.view",
   "tickets.create",
   "tickets.update",
+  "documents.view",
+  "documents.create",
   "reports.view",
 ];
 
@@ -101,6 +106,8 @@ const OPERATIONS = [
   "tickets.update",
   "customers.view",
   "quotations.view",
+  "documents.view",
+  "documents.create",
   "reports.view",
 ];
 
@@ -114,10 +121,12 @@ const HR = [
   "leave.view",
   "leave.manage",
   "tasks.view",
+  "documents.view",
+  "documents.create",
   "reports.view",
 ];
 
-const EMPLOYEE = ["dashboard.view", "tasks.view", "attendance.view", "leave.view"];
+const EMPLOYEE = ["dashboard.view", "tasks.view", "attendance.view", "leave.view", "documents.view"];
 
 const READ_ONLY = [
   "dashboard.view",
@@ -130,6 +139,7 @@ const READ_ONLY = [
   "tasks.view",
   "tickets.view",
   "staff.view",
+  "documents.view",
   "reports.view",
 ];
 

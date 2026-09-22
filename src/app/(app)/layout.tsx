@@ -13,7 +13,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const navItems = filterNavForPermissions(NAV_ITEMS, user.permissions, user.isActive);
 
   return (
-    <div className="flex h-screen overflow-hidden">
+    <div className="flex h-screen overflow-hidden bg-background">
       <div className="hidden md:flex">
         <Sidebar items={navItems} />
       </div>

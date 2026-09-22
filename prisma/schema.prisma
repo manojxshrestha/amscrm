@@ -18,6 +18,37 @@ model SystemSetting {
   @@map("system_settings")
 }
 
+/// Generic file/document attached to any business entity (polymorphic).
+/// Metadata only — binary bytes live in a pluggable storage backend (local disk now, S3/MinIO later).
+model Document {
+  id           String  @id @default(cuid())
+  /// Sanitized display name (original preserved below)
+  fileName     String
+  /// Client-provided name, sanitized for storage/display only
+  originalName String
+  /// Verified MIME type (sniffed server-side; never trusts client alone)
+  mimeType     String
+  sizeBytes    Int
+  /// Backend key: {entityType}/{entityId}/{uuid}.{ext}
+  storageKey   String  @unique
+  /// Polymorphic association: lead | customer | product | quotation | order | task | ticket | staff
+  entityType   String
+  entityId     String
+  /// Optional category: design | artwork | contract | invoice | reference | other
+  category     String?
+  uploadedById String?
+  archivedAt   DateTime?
+  deletedAt    DateTime?
+  createdAt    DateTime @default(now())
+
+  uploadedBy User? @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId])
+  @@index([uploadedById])
+  @@index([deletedAt])
+  @@map("documents")
+}
+
 /// Website → CRM webhook delivery record (idempotency + audit).
 /// One row per accepted Idempotency-Key; replays return the original leadId.
 model WebhookEvent {
@@ -131,6 +162,7 @@ model User {
   ticketComments     TicketComment[]
   notifications      Notification[]
   auditLogs          AuditLog[]
+  documents          Document[]
 
   @@map("users")
 }

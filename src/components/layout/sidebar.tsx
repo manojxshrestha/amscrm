@@ -52,10 +52,10 @@ export function Sidebar({ items }: { items: NavItem[] }) {
   };
 
   return (
-    <aside className="flex h-full w-56 shrink-0 flex-col border-r border-zinc-200 bg-white">
-      <div className="flex h-14 items-center border-b border-zinc-200 px-4">
+    <aside className="flex h-full w-56 shrink-0 flex-col border-r border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+      <div className="flex h-14 items-center border-b border-zinc-200 px-4 dark:border-zinc-800">
         <Link href="/dashboard" className="flex items-center gap-2 font-semibold tracking-tight">
-          <span className="flex h-7 w-7 items-center justify-center rounded bg-zinc-900 text-xs font-bold text-white">
+          <span className="flex h-7 w-7 items-center justify-center rounded bg-zinc-900 text-xs font-bold text-white dark:bg-zinc-100 dark:text-zinc-900">
             A
           </span>
           <span className="text-sm">AMS Box CRM</span>
@@ -101,8 +101,8 @@ export function Sidebar({ items }: { items: NavItem[] }) {
                   className={cn(
                     "flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors",
                     active
-                      ? "bg-zinc-100 text-zinc-900"
-                      : "text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900",
+                      ? "bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100"
+                      : "text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100",
                   )}
                   aria-current={active ? "page" : undefined}
                 >

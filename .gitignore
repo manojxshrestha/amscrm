@@ -12,6 +12,8 @@
 
 # testing
 /coverage
+/test-results/
+/playwright-report/
 
 # next.js
 /.next/
@@ -47,3 +49,6 @@ next-env.d.ts
 
 # prisma
 prisma/*.db
+
+# document storage (local driver)
+/var/storage/
