@@ -13,10 +13,10 @@ type Params = { params: Promise<{ id: string }> };
 
 export const GET = createApiHandler(async (req: NextRequest, ctx: Params) => {
   const requestId = getRequestId(req);
-  await requirePermission("quotations.view");
+  const user = await requirePermission("quotations.view");
   const { id } = await ctx.params;
 
-  const quote = await getQuote(id);
+  const quote = await getQuote(id, user);
   return apiSuccess(quote, requestId);
 });
 
@@ -31,6 +31,6 @@ export const PATCH = createApiHandler(async (req: NextRequest, ctx: Params) => {
     throw new ValidationError("Invalid quotation data", z.treeifyError(parsed.error));
   }
 
-  const quote = await updateQuote(id, parsed.data, { id: actor.id });
+  const quote = await updateQuote(id, parsed.data, actor);
   return apiSuccess(quote, requestId);
 });

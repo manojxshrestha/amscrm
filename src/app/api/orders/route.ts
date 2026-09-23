@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 export const GET = createApiHandler(async (req: NextRequest) => {
   const requestId = getRequestId(req);
-  await requirePermission("orders.view");
+  const user = await requirePermission("orders.view");
 
   const url = new URL(req.url);
   const parsed = listOrdersQuerySchema.safeParse(Object.fromEntries(url.searchParams));
@@ -19,7 +19,7 @@ export const GET = createApiHandler(async (req: NextRequest) => {
     throw new ValidationError("Invalid query", z.treeifyError(parsed.error));
   }
 
-  const result = await listOrders(parsed.data);
+  const result = await listOrders(parsed.data, user);
   return apiSuccess(result, requestId);
 });
 
@@ -33,6 +33,6 @@ export const POST = createApiHandler(async (req: NextRequest) => {
     throw new ValidationError("Invalid order data", z.treeifyError(parsed.error));
   }
 
-  const order = await createOrder(parsed.data, { id: actor.id });
+  const order = await createOrder(parsed.data, actor);
   return apiSuccess(order, requestId, { status: 201 });
 });

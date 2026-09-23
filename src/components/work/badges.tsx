@@ -43,26 +43,28 @@ export const TICKET_PRIORITY_LABELS: Record<TicketPriority, string> = {
 };
 
 const taskStatusStyles: Record<TaskStatus, string> = {
-  todo: "bg-zinc-100 text-zinc-700",
-  in_progress: "bg-blue-100 text-blue-700",
-  blocked: "bg-amber-100 text-amber-800",
-  completed: "bg-emerald-100 text-emerald-700",
-  cancelled: "bg-rose-100 text-rose-700",
+  todo: "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
+  in_progress: "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300",
+  blocked: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
+  completed:
+    "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
+  cancelled: "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300",
 };
 
 const ticketStatusStyles: Record<TicketStatus, string> = {
-  open: "bg-zinc-100 text-zinc-700",
-  in_progress: "bg-blue-100 text-blue-700",
-  waiting: "bg-amber-100 text-amber-800",
-  resolved: "bg-emerald-100 text-emerald-700",
-  closed: "bg-zinc-200 text-zinc-600",
+  open: "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
+  in_progress: "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300",
+  waiting: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
+  resolved:
+    "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
+  closed: "bg-zinc-200 text-zinc-600 dark:bg-zinc-700 dark:text-zinc-300",
 };
 
 const priorityStyles: Record<string, string> = {
-  low: "bg-zinc-100 text-zinc-600",
-  medium: "bg-sky-100 text-sky-700",
-  high: "bg-orange-100 text-orange-700",
-  urgent: "bg-rose-100 text-rose-700",
+  low: "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300",
+  medium: "bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300",
+  high: "bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-300",
+  urgent: "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300",
 };
 
 function badge(className: string, children: React.ReactNode) {

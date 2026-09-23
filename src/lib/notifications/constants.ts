@@ -17,6 +17,7 @@ export const NOTIFICATION_TYPES = [
   "leave.requested",
   "leave.approved",
   "leave.rejected",
+  "message.received",
   "system",
 ] as const;
 
@@ -42,6 +43,7 @@ export const NOTIFICATION_TYPE_LABELS: Record<NotificationType, string> = {
   "leave.requested": "Leave requested",
   "leave.approved": "Leave approved",
   "leave.rejected": "Leave rejected",
+  "message.received": "New message",
   system: "System",
 };
 

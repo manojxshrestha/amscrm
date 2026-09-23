@@ -6,14 +6,16 @@ function optionalText(max: number) {
     .string()
     .max(max)
     .optional()
-    .transform((v) => (v === "" || v === undefined ? undefined : v));
+    .transform((v) => (v === "" || v === undefined ? undefined : v))
+    .optional();
 }
 
 function optionalId() {
   return z
     .string()
     .optional()
-    .transform((v) => (v === "" || v === undefined ? undefined : v));
+    .transform((v) => (v === "" || v === undefined ? undefined : v))
+    .optional();
 }
 
 export const listTasksQuery = z.object({
@@ -58,7 +60,8 @@ export const updateTask = z.object({
     .string()
     .nullable()
     .optional()
-    .transform((v) => (v === "" ? null : v)),
+    .transform((v) => (v === "" ? null : v))
+    .optional(),
 });
 export type UpdateTaskInput = z.infer<typeof updateTask>;
 

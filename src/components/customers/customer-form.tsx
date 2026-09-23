@@ -11,9 +11,12 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { CUSTOMER_STATUSES, CUSTOMER_TYPES, statusLabel } from "@/lib/customers/constants";
-
-const inputClass =
-  "w-full rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-400 focus:outline-none focus:ring-1 focus:ring-zinc-400";
+import {
+  fieldsetClass,
+  inputClass,
+  labelClassSm,
+  legendClass,
+} from "@/components/ui/form-controls";
 
 export function CustomerForm() {
   const router = useRouter();
@@ -80,7 +83,7 @@ export function CustomerForm() {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2 sm:col-span-2">
-              <label htmlFor="name" className="text-sm font-medium text-zinc-700">
+              <label htmlFor="name" className={labelClassSm}>
                 Name <span className="text-red-500">*</span>
               </label>
               <input
@@ -95,7 +98,7 @@ export function CustomerForm() {
             </div>
 
             <div className="space-y-2">
-              <label htmlFor="type" className="text-sm font-medium text-zinc-700">
+              <label htmlFor="type" className={labelClassSm}>
                 Type
               </label>
               <select id="type" name="type" defaultValue="company" className={inputClass}>
@@ -108,7 +111,7 @@ export function CustomerForm() {
             </div>
 
             <div className="space-y-2">
-              <label htmlFor="status" className="text-sm font-medium text-zinc-700">
+              <label htmlFor="status" className={labelClassSm}>
                 Status
               </label>
               <select id="status" name="status" defaultValue="active" className={inputClass}>
@@ -121,42 +124,42 @@ export function CustomerForm() {
             </div>
 
             <div className="space-y-2">
-              <label htmlFor="email" className="text-sm font-medium text-zinc-700">
+              <label htmlFor="email" className={labelClassSm}>
                 Email
               </label>
               <input id="email" name="email" type="email" maxLength={254} className={inputClass} />
             </div>
 
             <div className="space-y-2">
-              <label htmlFor="phone" className="text-sm font-medium text-zinc-700">
+              <label htmlFor="phone" className={labelClassSm}>
                 Phone
               </label>
               <input id="phone" name="phone" maxLength={50} className={inputClass} />
             </div>
 
             <div className="space-y-2">
-              <label htmlFor="website" className="text-sm font-medium text-zinc-700">
+              <label htmlFor="website" className={labelClassSm}>
                 Website
               </label>
               <input id="website" name="website" maxLength={200} className={inputClass} />
             </div>
 
             <div className="space-y-2">
-              <label htmlFor="taxId" className="text-sm font-medium text-zinc-700">
+              <label htmlFor="taxId" className={labelClassSm}>
                 Tax ID / VAT
               </label>
               <input id="taxId" name="taxId" maxLength={50} className={inputClass} />
             </div>
 
             <div className="space-y-2">
-              <label htmlFor="industry" className="text-sm font-medium text-zinc-700">
+              <label htmlFor="industry" className={labelClassSm}>
                 Industry
               </label>
               <input id="industry" name="industry" maxLength={100} className={inputClass} />
             </div>
 
-            <fieldset className="space-y-2 sm:col-span-2 rounded-md border border-zinc-200 p-3">
-              <legend className="px-1 text-sm font-medium text-zinc-700">Billing address</legend>
+            <fieldset className={`sm:col-span-2 ${fieldsetClass}`}>
+              <legend className={legendClass}>Billing address</legend>
               <div className="grid gap-3 sm:grid-cols-2">
                 <input name="billingLine1" maxLength={200} placeholder="Address line" className={inputClass} />
                 <input name="billingCity" maxLength={100} placeholder="City" className={inputClass} />
@@ -165,8 +168,8 @@ export function CustomerForm() {
               </div>
             </fieldset>
 
-            <fieldset className="space-y-2 sm:col-span-2 rounded-md border border-zinc-200 p-3">
-              <legend className="px-1 text-sm font-medium text-zinc-700">Delivery address</legend>
+            <fieldset className={`sm:col-span-2 ${fieldsetClass}`}>
+              <legend className={legendClass}>Delivery address</legend>
               <div className="grid gap-3 sm:grid-cols-2">
                 <input name="deliveryLine1" maxLength={200} placeholder="Address line" className={inputClass} />
                 <input name="deliveryCity" maxLength={100} placeholder="City" className={inputClass} />
@@ -176,7 +179,7 @@ export function CustomerForm() {
             </fieldset>
 
             <div className="space-y-2 sm:col-span-2">
-              <label htmlFor="notes" className="text-sm font-medium text-zinc-700">
+              <label htmlFor="notes" className={labelClassSm}>
                 Internal notes
               </label>
               <textarea id="notes" name="notes" rows={3} maxLength={5000} className={inputClass} />

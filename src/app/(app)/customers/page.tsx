@@ -22,7 +22,13 @@ function first(v: string | string[] | undefined): string | undefined {
   return Array.isArray(v) ? v[0] : v;
 }
 
-async function CustomersList({ searchParams }: { searchParams: Search }) {
+async function CustomersList({
+  searchParams,
+  scope,
+}: {
+  searchParams: Search;
+  scope: import("@/lib/rbac/scope").ScopeActor;
+}) {
   const parsedQuery = listCustomersQuerySchema.safeParse({
     page: first(searchParams.page) ?? "1",
     limit: first(searchParams.limit) ?? "20",
@@ -35,7 +41,7 @@ async function CustomersList({ searchParams }: { searchParams: Search }) {
   });
 
   const query = parsedQuery.success ? parsedQuery.data : listCustomersQuerySchema.parse({});
-  const result = await listCustomers(query);
+  const result = await listCustomers(query, scope);
 
   if (result.items.length === 0 && !query.q && !query.status) {
     return <CustomersEmptyState />;
@@ -61,12 +67,12 @@ async function CustomersList({ searchParams }: { searchParams: Search }) {
           name="q"
           defaultValue={query.q ?? ""}
           placeholder="Search customers…"
-          className="h-9 w-56 rounded-md border border-zinc-200 bg-white px-3 text-sm focus:border-zinc-400 focus:outline-none"
+          className="h-9 w-56 rounded-md border border-zinc-200 bg-white px-3 text-sm focus:border-zinc-400 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
         />
         <select
           name="status"
           defaultValue={query.status ?? ""}
-          className="h-9 rounded-md border border-zinc-200 bg-white px-2 text-sm"
+          className="h-9 rounded-md border border-zinc-200 bg-white px-2 text-sm dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
         >
           <option value="">All statuses</option>
           {CUSTOMER_STATUSES.map((s) => (
@@ -78,7 +84,7 @@ async function CustomersList({ searchParams }: { searchParams: Search }) {
         <select
           name="type"
           defaultValue={query.type ?? ""}
-          className="h-9 rounded-md border border-zinc-200 bg-white px-2 text-sm"
+          className="h-9 rounded-md border border-zinc-200 bg-white px-2 text-sm dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
         >
           <option value="">All types</option>
           {CUSTOMER_TYPES.map((t) => (
@@ -89,15 +95,15 @@ async function CustomersList({ searchParams }: { searchParams: Search }) {
         </select>
         <button
           type="submit"
-          className="h-9 rounded-md bg-zinc-900 px-3 text-sm font-medium text-white hover:bg-zinc-800"
+          className="h-9 rounded-md bg-zinc-900 px-3 text-sm font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
         >
           Filter
         </button>
       </form>
 
-      <div className="overflow-x-auto rounded-lg border border-zinc-200 bg-white">
+      <div className="overflow-x-auto rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-zinc-200 bg-zinc-50 text-xs uppercase tracking-wide text-zinc-500">
+          <thead className="border-b border-zinc-200 bg-zinc-50 text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400">
             <tr>
               <th className="px-4 py-3 font-medium">Name</th>
               <th className="px-4 py-3 font-medium">Type</th>
@@ -107,18 +113,18 @@ async function CustomersList({ searchParams }: { searchParams: Search }) {
               <th className="px-4 py-3 font-medium">Created</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-zinc-100">
+          <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
             {result.items.map((customer) => (
-              <tr key={customer.id} className="hover:bg-zinc-50">
+              <tr key={customer.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-800/60">
                 <td className="px-4 py-3">
                   <Link
                     href={`/customers/${customer.id}`}
-                    className="font-medium text-zinc-900 hover:underline"
+                    className="font-medium text-zinc-900 hover:underline dark:text-zinc-100"
                   >
                     {customer.name}
                   </Link>
                   {customer.industry ? (
-                    <p className="text-xs text-zinc-500">{customer.industry}</p>
+                    <p className="text-xs text-zinc-500 dark:text-zinc-400">{customer.industry}</p>
                   ) : null}
                 </td>
                 <td className="px-4 py-3">
@@ -127,11 +133,11 @@ async function CustomersList({ searchParams }: { searchParams: Search }) {
                 <td className="px-4 py-3">
                   <CustomerStatusBadge status={customer.status} />
                 </td>
-                <td className="px-4 py-3 text-zinc-600">
+                <td className="px-4 py-3 text-zinc-600 dark:text-zinc-300">
                   {customer.email ?? customer.phone ?? "—"}
                 </td>
-                <td className="px-4 py-3 text-zinc-600">{customer._count.contacts}</td>
-                <td className="px-4 py-3 text-zinc-600">{formatCustomerDate(customer.createdAt)}</td>
+                <td className="px-4 py-3 text-zinc-600 dark:text-zinc-300">{customer._count.contacts}</td>
+                <td className="px-4 py-3 text-zinc-600 dark:text-zinc-300">{formatCustomerDate(customer.createdAt)}</td>
               </tr>
             ))}
           </tbody>
@@ -139,10 +145,10 @@ async function CustomersList({ searchParams }: { searchParams: Search }) {
       </div>
 
       {result.items.length === 0 ? (
-        <p className="text-sm text-zinc-500">No customers match your filters.</p>
+        <p className="text-sm text-zinc-500 dark:text-zinc-400">No customers match your filters.</p>
       ) : null}
 
-      <div className="flex items-center justify-between text-sm text-zinc-500">
+      <div className="flex items-center justify-between text-sm text-zinc-500 dark:text-zinc-400">
         <span>
           {result.total} customer{result.total === 1 ? "" : "s"} · page {result.page} of{" "}
           {result.pageCount}
@@ -175,7 +181,7 @@ export default async function CustomersPage({
 }: {
   searchParams: Promise<Search>;
 }) {
-  await requirePermission("customers.view");
+  const user = await requirePermission("customers.view");
   const sp = await searchParams;
 
   return (
@@ -183,7 +189,7 @@ export default async function CustomersPage({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold tracking-tight">Customers</h2>
-          <p className="text-sm text-zinc-500">Companies, contacts, and account history</p>
+          <p className="text-sm text-zinc-500 dark:text-zinc-400">Companies, contacts, and account history</p>
         </div>
         <div className="flex items-center gap-2">
           <Link href="/customers/new" className={cn(buttonVariants({ size: "sm" }))}>
@@ -193,7 +199,7 @@ export default async function CustomersPage({
       </div>
 
       <Suspense fallback={<CustomersTableSkeleton />}>
-        <CustomersList searchParams={sp} />
+        <CustomersList searchParams={sp} scope={user} />
       </Suspense>
     </div>
   );

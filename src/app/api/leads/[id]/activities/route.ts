@@ -12,9 +12,9 @@ type Ctx = { params: Promise<{ id: string }> };
 
 export const GET = createApiHandler<Ctx>(async (req: NextRequest, ctx) => {
   const requestId = getRequestId(req);
-  await requirePermission("leads.view");
+  const user = await requirePermission("leads.view");
   const { id } = await ctx.params;
-  const activities = await listLeadActivities(id);
+  const activities = await listLeadActivities(id, user);
   return apiSuccess(activities, requestId);
 });
 
@@ -29,6 +29,6 @@ export const POST = createApiHandler<Ctx>(async (req: NextRequest, ctx) => {
     throw new ValidationError("Invalid activity", z.treeifyError(parsed.error));
   }
 
-  const activity = await addLeadActivity(id, parsed.data, { id: actor.id });
+  const activity = await addLeadActivity(id, parsed.data, actor);
   return apiSuccess(activity, requestId, { status: 201 });
 });

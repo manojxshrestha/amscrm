@@ -66,7 +66,7 @@ export default async function ReportDetailPage({
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
-          <div className="flex items-center gap-2 text-sm text-zinc-500">
+          <div className="flex items-center gap-2 text-sm text-zinc-500 dark:text-zinc-400">
             <Link href="/reports" className="hover:underline">
               Reports
             </Link>
@@ -74,7 +74,7 @@ export default async function ReportDetailPage({
             <span>{definition.category}</span>
           </div>
           <h2 className="text-lg font-semibold tracking-tight">{definition.title}</h2>
-          <p className="text-sm text-zinc-500">{definition.description}</p>
+          <p className="text-sm text-zinc-500 dark:text-zinc-400">{definition.description}</p>
         </div>
         <div className="flex items-center gap-2">
           {canExport ? (
@@ -92,21 +92,21 @@ export default async function ReportDetailPage({
       {definition.supportsDateRange ? (
         <form method="get" className="flex flex-wrap items-end gap-2">
           <label className="block space-y-1 text-sm">
-            <span className="font-medium text-zinc-700">From</span>
+            <span className="font-medium text-zinc-700 dark:text-zinc-300">From</span>
             <input
               type="date"
               name="dateFrom"
               defaultValue={toDateInput(first(sp.dateFrom))}
-              className="h-9 rounded-md border border-zinc-200 bg-white px-3 text-sm focus:border-zinc-400 focus:outline-none"
+              className="h-9 rounded-md border border-zinc-200 bg-white px-3 text-sm focus:border-zinc-400 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
             />
           </label>
           <label className="block space-y-1 text-sm">
-            <span className="font-medium text-zinc-700">To</span>
+            <span className="font-medium text-zinc-700 dark:text-zinc-300">To</span>
             <input
               type="date"
               name="dateTo"
               defaultValue={toDateInput(first(sp.dateTo))}
-              className="h-9 rounded-md border border-zinc-200 bg-white px-3 text-sm focus:border-zinc-400 focus:outline-none"
+              className="h-9 rounded-md border border-zinc-200 bg-white px-3 text-sm focus:border-zinc-400 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
             />
           </label>
           <button

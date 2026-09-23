@@ -25,7 +25,7 @@ export default async function NewTaskPage() {
     <div className="space-y-6">
       <div>
         <h2 className="text-lg font-semibold tracking-tight">New task</h2>
-        <p className="text-sm text-zinc-500">Create an internal work item</p>
+        <p className="text-sm text-zinc-500 dark:text-zinc-400">Create an internal work item</p>
       </div>
       <TaskForm
         users={users.map((u) => ({ id: u.id, label: u.name ?? u.email }))}

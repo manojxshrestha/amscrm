@@ -13,10 +13,10 @@ type Params = { params: Promise<{ id: string }> };
 
 export const GET = createApiHandler(async (req: NextRequest, ctx: Params) => {
   const requestId = getRequestId(req);
-  await requirePermission("tasks.view");
+  const user = await requirePermission("tasks.view");
   const { id } = await ctx.params;
 
-  const task = await getTask(id);
+  const task = await getTask(id, user);
   return apiSuccess(task.comments, requestId);
 });
 
@@ -31,6 +31,6 @@ export const POST = createApiHandler(async (req: NextRequest, ctx: Params) => {
     throw new ValidationError("Invalid comment", z.treeifyError(parsed.error));
   }
 
-  const task = await addTaskComment(id, parsed.data, { id: actor.id });
+  const task = await addTaskComment(id, parsed.data, actor);
   return apiSuccess(task.comments, requestId, { status: 201 });
 });

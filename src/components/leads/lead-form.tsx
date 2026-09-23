@@ -11,9 +11,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { LEAD_PRIORITIES, LEAD_SOURCES, LEAD_STATUSES, statusLabel } from "@/lib/leads/constants";
-
-const inputClass =
-  "w-full rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-400 focus:outline-none focus:ring-1 focus:ring-zinc-400";
+import { inputClass, labelClassSm } from "@/components/ui/form-controls";
 
 export function LeadForm() {
   const router = useRouter();
@@ -72,14 +70,14 @@ export function LeadForm() {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2 sm:col-span-2">
-              <label htmlFor="title" className="text-sm font-medium text-zinc-700">
+              <label htmlFor="title" className={labelClassSm}>
                 Title <span className="text-red-500">*</span>
               </label>
               <input id="title" name="title" required minLength={2} maxLength={200} className={inputClass} placeholder="Custom carton boxes enquiry" />
             </div>
 
             <div className="space-y-2">
-              <label htmlFor="status" className="text-sm font-medium text-zinc-700">Status</label>
+              <label htmlFor="status" className={labelClassSm}>Status</label>
               <select id="status" name="status" defaultValue="new" className={inputClass}>
                 {LEAD_STATUSES.map((s) => (
                   <option key={s} value={s}>{statusLabel(s)}</option>
@@ -88,7 +86,7 @@ export function LeadForm() {
             </div>
 
             <div className="space-y-2">
-              <label htmlFor="priority" className="text-sm font-medium text-zinc-700">Priority</label>
+              <label htmlFor="priority" className={labelClassSm}>Priority</label>
               <select id="priority" name="priority" defaultValue="medium" className={inputClass}>
                 {LEAD_PRIORITIES.map((p) => (
                   <option key={p} value={p} className="capitalize">{p}</option>
@@ -97,7 +95,7 @@ export function LeadForm() {
             </div>
 
             <div className="space-y-2">
-              <label htmlFor="source" className="text-sm font-medium text-zinc-700">Source</label>
+              <label htmlFor="source" className={labelClassSm}>Source</label>
               <select id="source" name="source" defaultValue="" className={inputClass}>
                 <option value="">—</option>
                 {LEAD_SOURCES.map((s) => (
@@ -107,32 +105,32 @@ export function LeadForm() {
             </div>
 
             <div className="space-y-2">
-              <label htmlFor="followUpAt" className="text-sm font-medium text-zinc-700">Follow-up date</label>
+              <label htmlFor="followUpAt" className={labelClassSm}>Follow-up date</label>
               <input id="followUpAt" name="followUpAt" type="datetime-local" className={inputClass} />
             </div>
 
             <div className="space-y-2">
-              <label htmlFor="contactName" className="text-sm font-medium text-zinc-700">Contact name</label>
+              <label htmlFor="contactName" className={labelClassSm}>Contact name</label>
               <input id="contactName" name="contactName" maxLength={200} className={inputClass} />
             </div>
 
             <div className="space-y-2">
-              <label htmlFor="company" className="text-sm font-medium text-zinc-700">Company</label>
+              <label htmlFor="company" className={labelClassSm}>Company</label>
               <input id="company" name="company" maxLength={200} className={inputClass} />
             </div>
 
             <div className="space-y-2">
-              <label htmlFor="email" className="text-sm font-medium text-zinc-700">Email</label>
+              <label htmlFor="email" className={labelClassSm}>Email</label>
               <input id="email" name="email" type="email" maxLength={254} className={inputClass} />
             </div>
 
             <div className="space-y-2">
-              <label htmlFor="phone" className="text-sm font-medium text-zinc-700">Phone</label>
+              <label htmlFor="phone" className={labelClassSm}>Phone</label>
               <input id="phone" name="phone" maxLength={50} className={inputClass} />
             </div>
 
             <div className="space-y-2 sm:col-span-2">
-              <label htmlFor="requirementNotes" className="text-sm font-medium text-zinc-700">
+              <label htmlFor="requirementNotes" className={labelClassSm}>
                 Packaging requirement
               </label>
               <textarea
@@ -146,7 +144,7 @@ export function LeadForm() {
             </div>
 
             <div className="space-y-2 sm:col-span-2">
-              <label htmlFor="notes" className="text-sm font-medium text-zinc-700">Internal notes</label>
+              <label htmlFor="notes" className={labelClassSm}>Internal notes</label>
               <textarea id="notes" name="notes" rows={2} maxLength={5000} className={inputClass} />
             </div>
           </div>

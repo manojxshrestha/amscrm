@@ -10,25 +10,37 @@ import {
 } from "@/lib/staff/constants";
 
 const employmentTone: Record<EmploymentStatus, string> = {
-  active: "border-emerald-200 bg-emerald-50 text-emerald-700",
-  inactive: "border-zinc-200 bg-zinc-50 text-zinc-600",
-  resigned: "border-amber-200 bg-amber-50 text-amber-700",
-  suspended: "border-red-200 bg-red-50 text-red-700",
+  active:
+    "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-300",
+  inactive:
+    "border-zinc-200 bg-zinc-50 text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
+  resigned:
+    "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300",
+  suspended:
+    "border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300",
 };
 
 const attendanceTone: Record<AttendanceStatus, string> = {
-  present: "border-emerald-200 bg-emerald-50 text-emerald-700",
-  late: "border-amber-200 bg-amber-50 text-amber-700",
-  early_leave: "border-sky-200 bg-sky-50 text-sky-700",
-  missing: "border-red-200 bg-red-50 text-red-700",
-  corrected: "border-violet-200 bg-violet-50 text-violet-700",
+  present:
+    "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-300",
+  late: "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300",
+  early_leave:
+    "border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-900 dark:bg-sky-950 dark:text-sky-300",
+  missing:
+    "border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300",
+  corrected:
+    "border-violet-200 bg-violet-50 text-violet-700 dark:border-violet-900 dark:bg-violet-950 dark:text-violet-300",
 };
 
 const leaveTone: Record<LeaveStatus, string> = {
-  pending: "border-amber-200 bg-amber-50 text-amber-700",
-  approved: "border-emerald-200 bg-emerald-50 text-emerald-700",
-  rejected: "border-red-200 bg-red-50 text-red-700",
-  cancelled: "border-zinc-200 bg-zinc-50 text-zinc-600",
+  pending:
+    "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300",
+  approved:
+    "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-300",
+  rejected:
+    "border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300",
+  cancelled:
+    "border-zinc-200 bg-zinc-50 text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
 };
 
 export function EmploymentStatusBadge({ status }: { status: string }) {

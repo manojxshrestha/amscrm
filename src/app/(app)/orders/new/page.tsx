@@ -36,14 +36,14 @@ export default async function NewOrderPage() {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-lg font-semibold tracking-tight">New order</h2>
-          <p className="text-sm text-zinc-500">Create a new customer order</p>
+          <p className="text-sm text-zinc-500 dark:text-zinc-400">Create a new customer order</p>
         </div>
         <Link href="/orders" className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
           Back to orders
         </Link>
       </div>
 
-      <div className="max-w-4xl rounded-lg border border-zinc-200 bg-white p-6">
+      <div className="max-w-4xl rounded-lg border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">
         <OrderForm mode="create" customers={customers} products={products} />
       </div>
     </div>

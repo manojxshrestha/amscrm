@@ -12,9 +12,9 @@ type Ctx = { params: Promise<{ id: string }> };
 
 export const GET = createApiHandler<Ctx>(async (req: NextRequest, ctx) => {
   const requestId = getRequestId(req);
-  await requirePermission("leads.view");
+  const user = await requirePermission("leads.view");
   const { id } = await ctx.params;
-  const lead = await getLead(id);
+  const lead = await getLead(id, user);
   return apiSuccess(lead, requestId);
 });
 
@@ -29,6 +29,6 @@ export const PATCH = createApiHandler<Ctx>(async (req: NextRequest, ctx) => {
     throw new ValidationError("Invalid lead data", z.treeifyError(parsed.error));
   }
 
-  const lead = await updateLead(id, parsed.data, { id: actor.id });
+  const lead = await updateLead(id, parsed.data, actor);
   return apiSuccess(lead, requestId);
 });

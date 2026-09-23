@@ -23,7 +23,13 @@ function first(v: string | string[] | undefined): string | undefined {
   return Array.isArray(v) ? v[0] : v;
 }
 
-async function OrdersList({ searchParams }: { searchParams: Search }) {
+async function OrdersList({
+  searchParams,
+  scope,
+}: {
+  searchParams: Search;
+  scope: import("@/lib/rbac/scope").ScopeActor;
+}) {
   const parsedQuery = listOrdersQuerySchema.safeParse({
     page: first(searchParams.page) ?? "1",
     limit: first(searchParams.limit) ?? "20",
@@ -39,7 +45,7 @@ async function OrdersList({ searchParams }: { searchParams: Search }) {
   const query = parsedQuery.success
     ? parsedQuery.data
     : listOrdersQuerySchema.parse({});
-  const result = await listOrders(query);
+  const result = await listOrders(query, scope);
 
   if (result.items.length === 0 && !query.q && query.filter === "open") {
     return <OrdersEmptyState />;
@@ -65,12 +71,12 @@ async function OrdersList({ searchParams }: { searchParams: Search }) {
           name="q"
           defaultValue={query.q ?? ""}
           placeholder="Search orders…"
-          className="h-9 w-56 rounded-md border border-zinc-200 bg-white px-3 text-sm focus:border-zinc-400 focus:outline-none"
+          className="h-9 w-56 rounded-md border border-zinc-200 bg-white px-3 text-sm focus:border-zinc-400 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
         />
         <select
           name="filter"
           defaultValue={query.filter}
-          className="h-9 rounded-md border border-zinc-200 bg-white px-2 text-sm"
+          className="h-9 rounded-md border border-zinc-200 bg-white px-2 text-sm dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
         >
           <option value="open">Open</option>
           <option value="all">All</option>
@@ -82,15 +88,15 @@ async function OrdersList({ searchParams }: { searchParams: Search }) {
         </select>
         <button
           type="submit"
-          className="h-9 rounded-md bg-zinc-900 px-3 text-sm font-medium text-white hover:bg-zinc-800"
+          className="h-9 rounded-md bg-zinc-900 px-3 text-sm font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
         >
           Filter
         </button>
       </form>
 
-      <div className="overflow-x-auto rounded-lg border border-zinc-200 bg-white">
+      <div className="overflow-x-auto rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-zinc-200 bg-zinc-50 text-xs uppercase tracking-wide text-zinc-500">
+          <thead className="border-b border-zinc-200 bg-zinc-50 text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400">
             <tr>
               <th className="px-4 py-3 font-medium">Order #</th>
               <th className="px-4 py-3 font-medium">Customer</th>
@@ -101,36 +107,36 @@ async function OrdersList({ searchParams }: { searchParams: Search }) {
               <th className="px-4 py-3 font-medium">Created</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-zinc-100">
+          <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
             {result.items.map((order) => (
-              <tr key={order.id} className="hover:bg-zinc-50">
+              <tr key={order.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-800/60">
                 <td className="px-4 py-3">
                   <Link
                     href={`/orders/${order.id}`}
-                    className="font-medium text-zinc-900 hover:underline"
+                    className="font-medium text-zinc-900 hover:underline dark:text-zinc-100"
                   >
                     {order.orderNumber}
                   </Link>
                 </td>
-                <td className="px-4 py-3 text-zinc-600">{order.customer.name}</td>
+                <td className="px-4 py-3 text-zinc-600 dark:text-zinc-300">{order.customer.name}</td>
                 <td className="px-4 py-3">
                   <OrderStatusBadge status={order.status} />
                 </td>
-                <td className="px-4 py-3 text-zinc-600">
+                <td className="px-4 py-3 text-zinc-600 dark:text-zinc-300">
                   {order.assignedTo?.name ?? order.assignedTo?.email ?? "—"}
                 </td>
-                <td className="px-4 py-3 text-zinc-600">{formatOrderDate(order.requiredDate)}</td>
-                <td className="px-4 py-3 text-zinc-600">
+                <td className="px-4 py-3 text-zinc-600 dark:text-zinc-300">{formatOrderDate(order.requiredDate)}</td>
+                <td className="px-4 py-3 text-zinc-600 dark:text-zinc-300">
                   {formatOrderMoney(order.total, order.currency)}
                 </td>
-                <td className="px-4 py-3 text-zinc-600">{formatOrderDate(order.createdAt)}</td>
+                <td className="px-4 py-3 text-zinc-600 dark:text-zinc-300">{formatOrderDate(order.createdAt)}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
 
-      <div className="flex items-center justify-between text-sm text-zinc-500">
+      <div className="flex items-center justify-between text-sm text-zinc-500 dark:text-zinc-400">
         <span>
           {result.total} order{result.total === 1 ? "" : "s"} · page {result.page} of{" "}
           {result.pageCount}
@@ -163,7 +169,7 @@ export default async function OrdersPage({
 }: {
   searchParams: Promise<Search>;
 }) {
-  await requirePermission("orders.view");
+  const user = await requirePermission("orders.view");
   const sp = await searchParams;
 
   return (
@@ -171,7 +177,7 @@ export default async function OrdersPage({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold tracking-tight">Orders</h2>
-          <p className="text-sm text-zinc-500">
+          <p className="text-sm text-zinc-500 dark:text-zinc-400">
             Production, ready for delivery, and completed orders
           </p>
         </div>
@@ -183,7 +189,7 @@ export default async function OrdersPage({
       </div>
 
       <Suspense fallback={<OrdersTableSkeleton />}>
-        <OrdersList searchParams={sp} />
+        <OrdersList searchParams={sp} scope={user} />
       </Suspense>
     </div>
   );

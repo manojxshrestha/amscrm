@@ -13,8 +13,7 @@ import {
 import { LEAD_STATUSES, statusLabel, FOLLOW_UP_TYPES } from "@/lib/leads/constants";
 import { LeadStatusBadge, PriorityBadge } from "@/components/leads/badges";
 
-const inputClass =
-  "w-full rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-zinc-400 focus:outline-none focus:ring-1 focus:ring-zinc-400";
+import { inputClass } from "@/components/ui/form-controls";
 
 type Lead = {
   id: string;
@@ -188,10 +187,10 @@ export function LeadDetailPanels({ lead, activities, followUps }: Props) {
                 <li className="text-sm text-zinc-500">No activity yet.</li>
               ) : (
                 activities.map((a) => (
-                  <li key={a.id} className="border-l-2 border-zinc-200 pl-3">
-                    <p className="text-sm font-medium text-zinc-900">{a.title}</p>
+                  <li key={a.id} className="border-l-2 border-zinc-200 pl-3 dark:border-zinc-700">
+                    <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">{a.title}</p>
                     {a.description ? (
-                      <p className="text-sm text-zinc-600">{a.description}</p>
+                      <p className="text-sm text-zinc-600 dark:text-zinc-400">{a.description}</p>
                     ) : null}
                     <p className="text-xs text-zinc-400">
                       {a.type} · {new Date(a.createdAt).toLocaleString("en-GB")}
@@ -217,10 +216,10 @@ export function LeadDetailPanels({ lead, activities, followUps }: Props) {
                 <li className="text-sm text-zinc-500">No follow-ups scheduled.</li>
               ) : (
                 followUps.map((f) => (
-                  <li key={f.id} className="rounded-md border border-zinc-200 p-2">
+                  <li key={f.id} className="rounded-md border border-zinc-200 p-2 dark:border-zinc-700">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <p className="text-sm font-medium text-zinc-900">{f.title}</p>
+                        <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">{f.title}</p>
                         <p className="text-xs text-zinc-500">
                           {f.type} · {new Date(f.dueDate).toLocaleDateString("en-GB")}
                           {f.dueTime ? ` ${f.dueTime}` : ""} · {f.status}
@@ -242,8 +241,8 @@ export function LeadDetailPanels({ lead, activities, followUps }: Props) {
               )}
             </ul>
 
-            <form onSubmit={scheduleFollowUp} className="space-y-2 border-t border-zinc-100 pt-3">
-              <p className="text-sm font-medium text-zinc-700">Schedule follow-up</p>
+            <form onSubmit={scheduleFollowUp} className="border-t border-zinc-100 pt-3 dark:border-zinc-800">
+              <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">Schedule follow-up</p>
               <input name="fuTitle" required minLength={2} maxLength={200} placeholder="Title" className={inputClass} />
               <select name="fuType" defaultValue="lead_followup" className={inputClass}>
                 {FOLLOW_UP_TYPES.map((t) => (

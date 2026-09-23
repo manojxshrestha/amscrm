@@ -19,10 +19,10 @@ type Params = { params: Promise<{ id: string }> };
 
 export const GET = createApiHandler(async (req: NextRequest, ctx: Params) => {
   const requestId = getRequestId(req);
-  await requirePermission("quotations.view");
+  const user = await requirePermission("quotations.view");
   const { id } = await ctx.params;
 
-  await getQuote(id);
+  await getQuote(id, user);
   const activities = await prisma.quoteActivity.findMany({
     where: { quoteId: id },
     orderBy: { createdAt: "desc" },
@@ -37,7 +37,7 @@ export const POST = createApiHandler(async (req: NextRequest, ctx: Params) => {
   const actor = await requirePermission("quotations.update");
   const { id } = await ctx.params;
 
-  await getQuote(id);
+  await getQuote(id, actor);
   const body = await req.json();
   const parsed = createActivitySchema.safeParse(body);
   if (!parsed.success) {

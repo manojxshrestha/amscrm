@@ -34,7 +34,7 @@ export const POST = createApiHandler(async (req: NextRequest) => {
       requiredDate: rest.requiredDate,
       assignedToId: rest.assignedToId,
     },
-    { id: actor.id },
+    { id: actor.id, permissions: actor.permissions },
   );
   return apiSuccess(order, requestId, { status: 201 });
 });

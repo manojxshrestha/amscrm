@@ -12,7 +12,7 @@ type Ctx = { params: Promise<{ id: string }> };
 
 export const POST = createApiHandler<Ctx>(async (req: NextRequest, ctx) => {
   const requestId = getRequestId(req);
-  await requirePermission("contacts.create");
+  const user = await requirePermission("contacts.create");
   const { id } = await ctx.params;
 
   const body = await req.json();
@@ -21,6 +21,6 @@ export const POST = createApiHandler<Ctx>(async (req: NextRequest, ctx) => {
     throw new ValidationError("Invalid contact", z.treeifyError(parsed.error));
   }
 
-  const contact = await createContact(id, parsed.data);
+  const contact = await createContact(id, parsed.data, user);
   return apiSuccess(contact, requestId, { status: 201 });
 });

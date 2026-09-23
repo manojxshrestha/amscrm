@@ -38,7 +38,13 @@ const priorityLabels: Record<string, string> = {
   urgent: "Urgent",
 };
 
-async function TaskList({ searchParams }: { searchParams: Search }) {
+async function TaskList({
+  searchParams,
+  scope,
+}: {
+  searchParams: Search;
+  scope: import("@/lib/rbac/scope").ScopeActor;
+}) {
   const parsed = listTasksQuery.safeParse({
     page: first(searchParams.page) ?? "1",
     pageSize: first(searchParams.pageSize) ?? "20",
@@ -50,7 +56,7 @@ async function TaskList({ searchParams }: { searchParams: Search }) {
   });
 
   const query = parsed.success ? parsed.data : listTasksQuery.parse({});
-  const result = await listTasks(query);
+  const result = await listTasks(query, scope);
 
   const hasQuery = Boolean(query.q || query.status || query.priority);
 
@@ -87,12 +93,12 @@ async function TaskList({ searchParams }: { searchParams: Search }) {
           name="q"
           defaultValue={query.q ?? ""}
           placeholder="Search tasks…"
-          className="h-9 w-56 rounded-md border border-zinc-200 bg-white px-3 text-sm focus:border-zinc-400 focus:outline-none"
+          className="h-9 w-56 rounded-md border border-zinc-200 bg-white px-3 text-sm focus:border-zinc-400 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
         />
         <select
           name="status"
           defaultValue={query.status ?? ""}
-          className="h-9 rounded-md border border-zinc-200 bg-white px-2 text-sm"
+          className="h-9 rounded-md border border-zinc-200 bg-white px-2 text-sm dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
         >
           <option value="">All statuses</option>
           {TASK_STATUSES.map((s) => (
@@ -104,7 +110,7 @@ async function TaskList({ searchParams }: { searchParams: Search }) {
         <select
           name="priority"
           defaultValue={query.priority ?? ""}
-          className="h-9 rounded-md border border-zinc-200 bg-white px-2 text-sm"
+          className="h-9 rounded-md border border-zinc-200 bg-white px-2 text-sm dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
         >
           <option value="">All priorities</option>
           {TASK_PRIORITIES.map((p) => (
@@ -115,15 +121,15 @@ async function TaskList({ searchParams }: { searchParams: Search }) {
         </select>
         <button
           type="submit"
-          className="h-9 rounded-md bg-zinc-900 px-3 text-sm font-medium text-white hover:bg-zinc-800"
+          className="h-9 rounded-md bg-zinc-900 px-3 text-sm font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
         >
           Filter
         </button>
       </form>
 
-      <div className="overflow-x-auto rounded-lg border border-zinc-200 bg-white">
+      <div className="overflow-x-auto rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-zinc-200 bg-zinc-50 text-xs uppercase tracking-wide text-zinc-500">
+          <thead className="border-b border-zinc-200 bg-zinc-50 text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400">
             <tr>
               <th className="px-4 py-3 font-medium">Title</th>
               <th className="px-4 py-3 font-medium">Status</th>
@@ -133,11 +139,11 @@ async function TaskList({ searchParams }: { searchParams: Search }) {
               <th className="px-4 py-3 font-medium">Related</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-zinc-100">
+          <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
             {result.items.map((task) => (
-              <tr key={task.id} className="hover:bg-zinc-50">
+              <tr key={task.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-800/60">
                 <td className="px-4 py-3">
-                  <Link href={`/tasks/${task.id}`} className="font-medium text-zinc-900 hover:underline">
+                  <Link href={`/tasks/${task.id}`} className="font-medium text-zinc-900 hover:underline dark:text-zinc-100">
                     {task.title}
                   </Link>
                 </td>
@@ -147,9 +153,9 @@ async function TaskList({ searchParams }: { searchParams: Search }) {
                 <td className="px-4 py-3">
                   <TaskPriorityBadge priority={task.priority} />
                 </td>
-                <td className="px-4 py-3 text-zinc-600">{task.assignedTo?.name ?? "—"}</td>
-                <td className="px-4 py-3 text-zinc-600">{formatDate(task.dueDate)}</td>
-                <td className="px-4 py-3 text-zinc-600">
+                <td className="px-4 py-3 text-zinc-600 dark:text-zinc-300">{task.assignedTo?.name ?? "—"}</td>
+                <td className="px-4 py-3 text-zinc-600 dark:text-zinc-300">{formatDate(task.dueDate)}</td>
+                <td className="px-4 py-3 text-zinc-600 dark:text-zinc-300">
                   {task.ticket?.ticketNumber ?? task.order?.orderNumber ?? task.quote?.quoteNumber ?? task.customer?.name ?? task.lead?.title ?? "—"}
                 </td>
               </tr>
@@ -158,7 +164,7 @@ async function TaskList({ searchParams }: { searchParams: Search }) {
         </table>
       </div>
 
-      <div className="flex items-center justify-between text-sm text-zinc-500">
+      <div className="flex items-center justify-between text-sm text-zinc-500 dark:text-zinc-400">
         <span>
           {result.total} task{result.total === 1 ? "" : "s"} · page {result.page} of {result.pageCount}
         </span>
@@ -180,7 +186,7 @@ async function TaskList({ searchParams }: { searchParams: Search }) {
 }
 
 export default async function TasksPage({ searchParams }: { searchParams: Promise<Search> }) {
-  await requirePermission("tasks.view");
+  const user = await requirePermission("tasks.view");
   const sp = await searchParams;
 
   return (
@@ -188,7 +194,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold tracking-tight">Tasks</h2>
-          <p className="text-sm text-zinc-500">Internal work items linked to leads, quotes, orders and tickets</p>
+          <p className="text-sm text-zinc-500 dark:text-zinc-400">Internal work items linked to leads, quotes, orders and tickets</p>
         </div>
         <Link href="/tasks/new" className={cn(buttonVariants({ size: "sm" }))}>
           New task
@@ -196,7 +202,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
       </div>
 
       <Suspense fallback={<WorkTableSkeleton />}>
-        <TaskList searchParams={sp} />
+        <TaskList searchParams={sp} scope={user} />
       </Suspense>
     </div>
   );

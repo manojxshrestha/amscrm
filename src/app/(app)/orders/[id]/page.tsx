@@ -1,10 +1,12 @@
 import Link from "next/link";
 
-import { requirePermission } from "@/lib/rbac/session";
+import { requirePermission, toPrincipal } from "@/lib/rbac/session";
 import { getOrder } from "@/lib/orders/service";
 import { isFinalOrderStatus } from "@/lib/orders/constants";
+import { loadDocumentsPanel } from "@/lib/documents/panel";
 import { prisma } from "@/lib/prisma";
 import { OrderForm } from "@/components/orders/order-form";
+import { DocumentsPanel } from "@/components/documents/documents-panel";
 import {
   OrderHeaderPanel,
   OrderHistoryPanel,
@@ -20,10 +22,11 @@ export default async function OrderDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  await requirePermission("orders.view");
+  const user = await requirePermission("orders.view");
   const { id } = await params;
-  const order = await getOrder(id);
+  const order = await getOrder(id, user);
   const editable = !isFinalOrderStatus(order.status);
+  const docs = await loadDocumentsPanel(toPrincipal(user), "order", order.id);
 
   const [customers, products] = await Promise.all([
     prisma.customer.findMany({
@@ -50,7 +53,7 @@ export default async function OrderDetailPage({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold tracking-tight">{order.orderNumber}</h2>
-          <p className="text-sm text-zinc-500">Order detail</p>
+          <p className="text-sm text-zinc-500 dark:text-zinc-400">Order detail</p>
         </div>
         <div className="flex items-center gap-2">
           <Link href="/orders" className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
@@ -66,9 +69,16 @@ export default async function OrderDetailPage({
         </div>
         <div className="space-y-6">
           <OrderHistoryPanel order={order} />
+          <DocumentsPanel
+            entityType="order"
+            entityId={order.id}
+            documents={docs.documents}
+            canUpload={docs.canUpload}
+            canDelete={docs.canDelete}
+          />
           {editable ? (
-            <div className="rounded-lg border border-zinc-200 bg-white p-4">
-              <h3 className="mb-3 text-sm font-semibold text-zinc-900">Edit order</h3>
+            <div className="rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+              <h3 className="mb-3 text-sm font-semibold text-zinc-900 dark:text-zinc-100">Edit order</h3>
               <OrderForm
                 mode="edit"
                 orderId={order.id}
@@ -99,7 +109,7 @@ export default async function OrderDetailPage({
               />
             </div>
           ) : (
-            <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-4 text-sm text-zinc-600">
+            <div className="rounded-lg border border-zinc-200 bg-zinc-50 p-4 text-sm text-zinc-600 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400">
               This order is in a terminal status and cannot be edited. Status history is
               preserved above.
             </div>

@@ -12,12 +12,12 @@ export default async function EditTicketPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  await requirePermission("tickets.update");
+  const user = await requirePermission("tickets.update");
   const { id } = await params;
 
   let ticket;
   try {
-    ticket = await getTicket(id);
+    ticket = await getTicket(id, user);
   } catch {
     notFound();
   }
@@ -40,7 +40,7 @@ export default async function EditTicketPage({
     <div className="space-y-6">
       <div>
         <h2 className="text-lg font-semibold tracking-tight">Edit ticket</h2>
-        <p className="text-sm text-zinc-500">
+        <p className="text-sm text-zinc-500 dark:text-zinc-400">
           {ticket.ticketNumber} · {ticket.subject}
         </p>
       </div>

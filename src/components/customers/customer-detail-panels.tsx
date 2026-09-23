@@ -12,9 +12,7 @@ import {
 } from "@/components/ui/card";
 import { CUSTOMER_STATUSES, statusLabel } from "@/lib/customers/constants";
 import { CustomerStatusBadge } from "@/components/customers/badges";
-
-const inputClass =
-  "w-full rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-zinc-400 focus:outline-none focus:ring-1 focus:ring-zinc-400";
+import { inputClass } from "@/components/ui/form-controls";
 
 type Customer = {
   id: string;
@@ -213,20 +211,20 @@ export function CustomerDetailPanels({ customer, contacts, activities, leads }: 
           <CardContent className="space-y-4">
             <ul className="space-y-2">
               {contacts.length === 0 ? (
-                <li className="text-sm text-zinc-500">No contacts yet.</li>
+                <li className="text-sm text-zinc-500 dark:text-zinc-400">No contacts yet.</li>
               ) : (
                 contacts.map((c) => (
-                  <li key={c.id} className="flex items-start justify-between gap-2 rounded-md border border-zinc-200 p-2">
+                  <li key={c.id} className="flex items-start justify-between gap-2 rounded-md border border-zinc-200 p-2 dark:border-zinc-700">
                     <div>
-                      <p className="text-sm font-medium text-zinc-900">
+                      <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
                         {c.firstName} {c.lastName}
                         {c.isPrimary ? (
-                          <span className="ml-2 rounded-full bg-zinc-100 px-2 py-0.5 text-xs text-zinc-600">
+                          <span className="ml-2 rounded-full bg-zinc-100 px-2 py-0.5 text-xs text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
                             Primary
                           </span>
                         ) : null}
                       </p>
-                      <p className="text-xs text-zinc-500">
+                      <p className="text-xs text-zinc-500 dark:text-zinc-400">
                         {[c.role, c.email, c.phone].filter(Boolean).join(" · ") || "—"}
                       </p>
                     </div>
@@ -245,14 +243,14 @@ export function CustomerDetailPanels({ customer, contacts, activities, leads }: 
             </ul>
 
             <form onSubmit={addContact} className="space-y-2 border-t border-zinc-100 pt-3">
-              <p className="text-sm font-medium text-zinc-700">Add contact</p>
+              <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">Add contact</p>
               <div className="grid grid-cols-2 gap-2">
                 <input name="cFirst" required maxLength={100} placeholder="First name *" className={inputClass} />
                 <input name="cLast" maxLength={100} placeholder="Last name" className={inputClass} />
                 <input name="cEmail" type="email" maxLength={254} placeholder="Email" className={inputClass} />
                 <input name="cPhone" maxLength={50} placeholder="Phone" className={inputClass} />
                 <input name="cRole" maxLength={100} placeholder="Role (e.g. Buyer)" className={inputClass} />
-                <label className="flex items-center gap-2 text-sm text-zinc-600">
+                <label className="flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-400">
                   <input name="cPrimary" type="checkbox" className="h-4 w-4 rounded border-zinc-300" />
                   Primary
                 </label>
@@ -280,13 +278,13 @@ export function CustomerDetailPanels({ customer, contacts, activities, leads }: 
 
             <ul className="space-y-3">
               {activities.length === 0 ? (
-                <li className="text-sm text-zinc-500">No activity yet.</li>
+                <li className="text-sm text-zinc-500 dark:text-zinc-400">No activity yet.</li>
               ) : (
                 activities.map((a) => (
-                  <li key={a.id} className="border-l-2 border-zinc-200 pl-3">
-                    <p className="text-sm font-medium text-zinc-900">{a.title}</p>
+                  <li key={a.id} className="border-l-2 border-zinc-200 pl-3 dark:border-zinc-700">
+                    <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">{a.title}</p>
                     {a.description ? (
-                      <p className="text-sm text-zinc-600">{a.description}</p>
+                      <p className="text-sm text-zinc-600 dark:text-zinc-400">{a.description}</p>
                     ) : null}
                     <p className="text-xs text-zinc-400">
                       {a.type} · {new Date(a.createdAt).toLocaleString("en-GB")}
@@ -305,7 +303,7 @@ export function CustomerDetailPanels({ customer, contacts, activities, leads }: 
           <CardHeader>
             <CardTitle>Addresses</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-3 text-sm text-zinc-600">
+          <CardContent className="space-y-3 text-sm text-zinc-600 dark:text-zinc-400">
             <div>
               <p className="font-medium text-zinc-800">Billing</p>
               <p>{billing ?? "—"}</p>
@@ -325,14 +323,14 @@ export function CustomerDetailPanels({ customer, contacts, activities, leads }: 
           <CardContent>
             <ul className="space-y-2">
               {leads.length === 0 ? (
-                <li className="text-sm text-zinc-500">No linked leads.</li>
+                <li className="text-sm text-zinc-500 dark:text-zinc-400">No linked leads.</li>
               ) : (
                 leads.map((l) => (
                   <li key={l.id}>
-                    <a href={`/leads/${l.id}`} className="text-sm font-medium text-zinc-900 hover:underline">
+                    <a href={`/leads/${l.id}`} className="text-sm font-medium text-zinc-900 dark:text-zinc-100 hover:underline">
                       {l.title}
                     </a>
-                    <p className="text-xs text-zinc-500">
+                    <p className="text-xs text-zinc-500 dark:text-zinc-400">
                       {l.status} · {l.priority}
                     </p>
                   </li>

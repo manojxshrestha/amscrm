@@ -14,7 +14,7 @@ type Params = { params: Promise<{ id: string }> };
 
 export const PATCH = createApiHandler(async (req: NextRequest, ctx: Params) => {
   const requestId = getRequestId(req);
-  await requirePermission("quotations.update");
+  const user = await requirePermission("quotations.update");
   const { id } = await ctx.params;
 
   const body = await req.json();
@@ -23,6 +23,6 @@ export const PATCH = createApiHandler(async (req: NextRequest, ctx: Params) => {
     throw new ValidationError("Invalid archive data", z.treeifyError(parsed.error));
   }
 
-  const quote = await archiveQuote(id, parsed.data.archived);
+  const quote = await archiveQuote(id, parsed.data.archived, user);
   return apiSuccess(quote, requestId);
 });

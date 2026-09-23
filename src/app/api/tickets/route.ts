@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 export const GET = createApiHandler(async (req: NextRequest) => {
   const requestId = getRequestId(req);
-  await requirePermission("tickets.view");
+  const user = await requirePermission("tickets.view");
 
   const url = new URL(req.url);
   const parsed = listTicketsQuery.safeParse(Object.fromEntries(url.searchParams));
@@ -19,7 +19,7 @@ export const GET = createApiHandler(async (req: NextRequest) => {
     throw new ValidationError("Invalid query", z.treeifyError(parsed.error));
   }
 
-  const result = await listTickets(parsed.data);
+  const result = await listTickets(parsed.data, user);
   return apiSuccess(result, requestId);
 });
 
@@ -33,6 +33,6 @@ export const POST = createApiHandler(async (req: NextRequest) => {
     throw new ValidationError("Invalid ticket data", z.treeifyError(parsed.error));
   }
 
-  const ticket = await createTicketService(parsed.data, { id: actor.id });
+  const ticket = await createTicketService(parsed.data, actor);
   return apiSuccess(ticket, requestId, { status: 201 });
 });

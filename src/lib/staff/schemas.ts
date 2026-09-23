@@ -73,6 +73,29 @@ export const correctAttendanceSchema = z.object({
   reason: z.string().min(1).max(500),
 });
 
+/** Self check-in / check-out (employee punch clock). Optional note only. */
+export const selfAttendanceActionSchema = z.object({
+  notes: optionalText(500),
+});
+
+/** Today's punch-clock payload returned by GET /api/attendance/me (serializable). */
+export type MyAttendanceToday = {
+  hasStaffProfile: boolean;
+  staffId: string | null;
+  staffName: string | null;
+  /** Local calendar date YYYY-MM-DD */
+  date: string;
+  checkIn: string | null;
+  checkOut: string | null;
+  status: string | null;
+  workMinutes: number | null;
+  lateMinutes: number | null;
+  earlyLeaveMinutes: number | null;
+  canCheckIn: boolean;
+  canCheckOut: boolean;
+  isComplete: boolean;
+};
+
 export const listAttendanceQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(20),
@@ -147,6 +170,7 @@ export type CreateStaffInput = z.infer<typeof createStaffSchema>;
 export type UpdateStaffInput = z.infer<typeof updateStaffSchema>;
 export type CreateAttendanceInput = z.infer<typeof createAttendanceSchema>;
 export type CorrectAttendanceInput = z.infer<typeof correctAttendanceSchema>;
+export type SelfAttendanceActionInput = z.infer<typeof selfAttendanceActionSchema>;
 export type ListAttendanceQuery = z.infer<typeof listAttendanceQuerySchema>;
 export type CreateLeaveTypeInput = z.infer<typeof createLeaveTypeSchema>;
 export type UpdateLeaveTypeInput = z.infer<typeof updateLeaveTypeSchema>;

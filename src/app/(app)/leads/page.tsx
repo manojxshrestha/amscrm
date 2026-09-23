@@ -8,9 +8,18 @@ import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { LeadsEmptyState } from "@/components/leads/leads-empty";
 import { LeadsTableSkeleton } from "@/components/leads/leads-skeleton";
+import { Pagination } from "@/components/ui/pagination";
+import { LeadsToolbar } from "@/components/leads/leads-toolbar";
 import { Suspense } from "react";
 
 export const dynamic = "force-dynamic";
+
+const SORT_OPTIONS = [
+  { value: "createdAt", label: "Created" },
+  { value: "updatedAt", label: "Updated" },
+  { value: "title", label: "Title" },
+  { value: "status", label: "Status" },
+];
 
 type Search = { [key: string]: string | string[] | undefined };
 
@@ -18,7 +27,13 @@ function first(v: string | string[] | undefined): string | undefined {
   return Array.isArray(v) ? v[0] : v;
 }
 
-async function LeadsList({ searchParams }: { searchParams: Search }) {
+async function LeadsList({
+  searchParams,
+  scope,
+}: {
+  searchParams: Search;
+  scope: import("@/lib/rbac/scope").ScopeActor;
+}) {
   const parsedQuery = listLeadsQuerySchema.safeParse({
     page: first(searchParams.page) ?? "1",
     limit: first(searchParams.limit) ?? "20",
@@ -31,7 +46,7 @@ async function LeadsList({ searchParams }: { searchParams: Search }) {
   });
 
   const query = parsedQuery.success ? parsedQuery.data : listLeadsQuerySchema.parse({});
-  const result = await listLeads(query);
+  const result = await listLeads(query, scope);
 
   if (result.items.length === 0 && !query.q && !query.status) {
     return <LeadsEmptyState />;
@@ -39,16 +54,39 @@ async function LeadsList({ searchParams }: { searchParams: Search }) {
 
   const buildQuery = (patch: Record<string, string>) => {
     const params = new URLSearchParams();
-    params.set("page", String(patch.page ?? query.page));
+    const page = patch.page ?? String(query.page);
+    if (page !== "1") params.set("page", page);
     if (query.q) params.set("q", query.q);
     if (query.status) params.set("status", query.status);
     if (query.priority) params.set("priority", query.priority);
-    if (patch.status) params.set("status", patch.status);
+    if (query.sort && query.sort !== "createdAt") params.set("sort", query.sort);
+    if (query.order && query.order !== "desc") params.set("order", query.order);
+    if (patch.status !== undefined) {
+      params.delete("status");
+      if (patch.status) params.set("status", patch.status);
+    }
+    if (patch.priority !== undefined) {
+      params.delete("priority");
+      if (patch.priority) params.set("priority", patch.priority);
+    }
     if (patch.q !== undefined) {
+      params.delete("q");
       if (patch.q) params.set("q", patch.q);
     }
-    return `?${params.toString()}`;
+    if (patch.sort) params.set("sort", patch.sort);
+    if (patch.order) params.set("order", patch.order);
+    const qs = params.toString();
+    return qs ? `?${qs}` : "/leads";
   };
+
+  const activeFilters: { key: "q" | "status" | "priority"; label: string }[] = [];
+  if (query.q) activeFilters.push({ key: "q", label: `Search: ${query.q}` });
+  if (query.status) {
+    activeFilters.push({ key: "status", label: `Status: ${statusLabel(query.status)}` });
+  }
+  if (query.priority) {
+    activeFilters.push({ key: "priority", label: `Priority: ${query.priority}` });
+  }
 
   return (
     <div className="space-y-4">
@@ -57,12 +95,12 @@ async function LeadsList({ searchParams }: { searchParams: Search }) {
           name="q"
           defaultValue={query.q ?? ""}
           placeholder="Search leads…"
-          className="h-9 w-56 rounded-md border border-zinc-200 bg-white px-3 text-sm focus:border-zinc-400 focus:outline-none"
+          className="h-9 w-56 rounded-md border border-zinc-200 bg-white px-3 text-sm focus:border-zinc-400 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
         />
         <select
           name="status"
           defaultValue={query.status ?? ""}
-          className="h-9 rounded-md border border-zinc-200 bg-white px-2 text-sm"
+          className="h-9 rounded-md border border-zinc-200 bg-white px-2 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
         >
           <option value="">All statuses</option>
           {LEAD_STATUSES.map((s) => (
@@ -72,7 +110,7 @@ async function LeadsList({ searchParams }: { searchParams: Search }) {
         <select
           name="priority"
           defaultValue={query.priority ?? ""}
-          className="h-9 rounded-md border border-zinc-200 bg-white px-2 text-sm"
+          className="h-9 rounded-md border border-zinc-200 bg-white px-2 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
         >
           <option value="">All priorities</option>
           {LEAD_PRIORITIES.map((p) => (
@@ -81,15 +119,27 @@ async function LeadsList({ searchParams }: { searchParams: Search }) {
         </select>
         <button
           type="submit"
-          className="h-9 rounded-md bg-zinc-900 px-3 text-sm font-medium text-white hover:bg-zinc-800"
+          className="h-9 rounded-md bg-zinc-900 px-3 text-sm font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white"
         >
           Filter
         </button>
       </form>
 
-      <div className="rounded-lg border border-zinc-200 bg-white overflow-x-auto">
+      <LeadsToolbar
+        sortOptions={SORT_OPTIONS}
+        sort={query.sort ?? "createdAt"}
+        order={(query.order as "asc" | "desc") ?? "desc"}
+        baseQuery={{
+          q: query.q,
+          status: query.status,
+          priority: query.priority,
+        }}
+        activeFilters={activeFilters}
+      />
+
+      <div className="rounded-lg border border-zinc-200 bg-white overflow-x-auto dark:border-zinc-800 dark:bg-zinc-900">
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-zinc-200 bg-zinc-50 text-xs uppercase tracking-wide text-zinc-500">
+          <thead className="border-b border-zinc-200 bg-zinc-50 text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400">
             <tr>
               <th className="px-4 py-3 font-medium">Title</th>
               <th className="px-4 py-3 font-medium">Status</th>
@@ -99,25 +149,25 @@ async function LeadsList({ searchParams }: { searchParams: Search }) {
               <th className="px-4 py-3 font-medium">Created</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-zinc-100">
+          <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
             {result.items.map((lead) => (
-              <tr key={lead.id} className="hover:bg-zinc-50">
+              <tr key={lead.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-800/60">
                 <td className="px-4 py-3">
                   <Link
                     href={`/leads/${lead.id}`}
-                    className="font-medium text-zinc-900 hover:underline"
+                    className="font-medium text-zinc-900 hover:underline dark:text-zinc-100"
                   >
                     {lead.title}
                   </Link>
                   {lead.contactName ? (
-                    <p className="text-xs text-zinc-500">{lead.contactName}</p>
+                    <p className="text-xs text-zinc-500 dark:text-zinc-400">{lead.contactName}</p>
                   ) : null}
                 </td>
                 <td className="px-4 py-3"><LeadStatusBadge status={lead.status} /></td>
                 <td className="px-4 py-3"><PriorityBadge priority={lead.priority} /></td>
-                <td className="px-4 py-3 text-zinc-600">{lead.company ?? "—"}</td>
-                <td className="px-4 py-3 text-zinc-600">{formatLeadDate(lead.followUpAt)}</td>
-                <td className="px-4 py-3 text-zinc-600">{formatLeadDate(lead.createdAt)}</td>
+                <td className="px-4 py-3 text-zinc-600 dark:text-zinc-300">{lead.company ?? "—"}</td>
+                <td className="px-4 py-3 text-zinc-600 dark:text-zinc-300">{formatLeadDate(lead.followUpAt)}</td>
+                <td className="px-4 py-3 text-zinc-600 dark:text-zinc-300">{formatLeadDate(lead.createdAt)}</td>
               </tr>
             ))}
           </tbody>
@@ -125,25 +175,18 @@ async function LeadsList({ searchParams }: { searchParams: Search }) {
       </div>
 
       {result.items.length === 0 ? (
-        <p className="text-sm text-zinc-500">No leads match your filters.</p>
+        <p className="text-sm text-zinc-500 dark:text-zinc-400">No leads match your filters.</p>
       ) : null}
 
-      <div className="flex items-center justify-between text-sm text-zinc-500">
+      <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-zinc-500 dark:text-zinc-400">
         <span>
           {result.total} lead{result.total === 1 ? "" : "s"} · page {result.page} of {result.pageCount}
         </span>
-        <div className="flex gap-2">
-          {query.page > 1 ? (
-            <Link className={cn(buttonVariants({ variant: "outline", size: "sm" }))} href={buildQuery({ page: String(query.page - 1) })}>
-              Previous
-            </Link>
-          ) : null}
-          {query.page < result.pageCount ? (
-            <Link className={cn(buttonVariants({ variant: "outline", size: "sm" }))} href={buildQuery({ page: String(query.page + 1) })}>
-              Next
-            </Link>
-          ) : null}
-        </div>
+        <Pagination
+          page={result.page}
+          pageCount={result.pageCount}
+          hrefFor={(p) => buildQuery({ page: String(p) })}
+        />
       </div>
     </div>
   );
@@ -154,7 +197,7 @@ export default async function LeadsPage({
 }: {
   searchParams: Promise<Search>;
 }) {
-  await requirePermission("leads.view");
+  const user = await requirePermission("leads.view");
   const sp = await searchParams;
 
   return (
@@ -162,7 +205,7 @@ export default async function LeadsPage({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold tracking-tight">Leads</h2>
-          <p className="text-sm text-zinc-500">Enquiries and sales pipeline</p>
+          <p className="text-sm text-zinc-500 dark:text-zinc-400">Enquiries and sales pipeline</p>
         </div>
         <div className="flex items-center gap-2">
           <Link href="/leads/board" className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
@@ -175,7 +218,7 @@ export default async function LeadsPage({
       </div>
 
       <Suspense fallback={<LeadsTableSkeleton />}>
-        <LeadsList searchParams={sp} />
+        <LeadsList searchParams={sp} scope={user} />
       </Suspense>
     </div>
   );

@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 export const GET = createApiHandler(async (req: NextRequest) => {
   const requestId = getRequestId(req);
-  await requirePermission("attendance.view");
+  const user = await requirePermission("attendance.view");
 
   const url = new URL(req.url);
   const parsed = listAttendanceQuerySchema.safeParse(Object.fromEntries(url.searchParams));
@@ -19,7 +19,10 @@ export const GET = createApiHandler(async (req: NextRequest) => {
     throw new ValidationError("Invalid query", z.treeifyError(parsed.error));
   }
 
-  const result = await listAttendance(parsed.data);
+  const result = await listAttendance(parsed.data, {
+    userId: user.id,
+    canViewAll: user.permissions.includes("attendance.manage"),
+  });
   return apiSuccess(result, requestId);
 });
 

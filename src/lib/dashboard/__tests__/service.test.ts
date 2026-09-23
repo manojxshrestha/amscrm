@@ -10,6 +10,9 @@ const superAdmin: Principal = {
     "orders.view",
     "tickets.view",
     "tasks.view",
+    "customers.view",
+    "staff.view",
+    "leave.view",
     "settings.manage",
   ],
   isActive: true,
@@ -35,6 +38,7 @@ describe("buildDashboardSummary", () => {
     expect(summary.widgets.length).toBeGreaterThan(0);
     for (const w of summary.widgets) {
       expect(["unavailable", "ok", "empty", "forbidden"]).toContain(w.status);
+      expect(["sales", "operations", "people", "system"]).toContain(w.section);
     }
     expect(summary.user.roles).toEqual(["super_admin"]);
     expect(summary.system.environment).toBe("test");
@@ -49,6 +53,12 @@ describe("buildDashboardSummary", () => {
     expect(summary.system.modulesReady).toContain("tasks");
     expect(summary.system.modulesReady).toContain("tickets");
     expect(summary.system.modulesReady).toContain("reports");
+    expect(summary.sections.map((s) => s.key)).toEqual([
+      "sales",
+      "operations",
+      "people",
+      "system",
+    ]);
   });
 
   it("marks CRM widgets forbidden without permission", async () => {
@@ -63,6 +73,8 @@ describe("buildDashboardSummary", () => {
 
     const followups = summary.widgets.find((w) => w.key === "followups_due");
     expect(followups?.status).toBe("forbidden");
+    const overdue = summary.widgets.find((w) => w.key === "followups_overdue");
+    expect(overdue?.status).toBe("forbidden");
   });
 
   it("includes settings module only for settings.manage", async () => {
@@ -95,9 +107,35 @@ describe("buildDashboardSummary", () => {
     const keys = summary.widgets.map((w) => w.key);
     expect(new Set(keys).size).toBe(keys.length);
     expect(keys).toContain("open_leads");
+    expect(keys).toContain("followups_due");
+    expect(keys).toContain("followups_overdue");
     expect(keys).toContain("orders_production");
+    expect(keys).toContain("open_orders");
+    expect(keys).toContain("orders_ready");
     expect(keys).toContain("open_tickets");
     expect(keys).toContain("pending_tasks");
+    expect(keys).toContain("active_customers");
+    expect(keys).toContain("open_quotes");
+  });
+
+  it("revenue is null without orders.view", async () => {
+    const summary = await buildDashboardSummary(noCrm, {
+      roles: [],
+      environment: "test",
+    });
+    expect(summary.revenue).toBeNull();
+  });
+
+  it("revenue shape when orders.view present", async () => {
+    const summary = await buildDashboardSummary(superAdmin, {
+      roles: [],
+      environment: "test",
+    });
+    expect(summary.revenue).not.toBeNull();
+    expect(summary.revenue?.currency).toBe("EUR");
+    expect(typeof summary.revenue?.monthTotal).toBe("number");
+    expect(typeof summary.revenue?.monthOrders).toBe("number");
+    expect(typeof summary.revenue?.available).toBe("boolean");
   });
 
   it("inactive principal still gets forbidden widgets path", async () => {
@@ -120,6 +158,8 @@ describe("buildDashboardSummary", () => {
     // has leads.view: load runs (DB may be down in unit tests → empty)
     expect(leads?.status).toBe("empty");
     expect(followups?.status).toBe("empty");
+    const overdue = summary.widgets.find((w) => w.key === "followups_overdue");
+    expect(overdue?.status).toBe("empty");
     expect(orders?.status).toBe("forbidden");
   });
 
@@ -129,5 +169,6 @@ describe("buildDashboardSummary", () => {
       { roles: [], environment: "test" },
     );
     expect(summary.widgets.every((w) => w.status === "forbidden")).toBe(true);
+    expect(summary.revenue).toBeNull();
   });
 });

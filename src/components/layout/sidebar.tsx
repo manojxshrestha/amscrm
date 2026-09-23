@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
@@ -19,6 +19,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { BarSpinner } from "@/components/ui/bar-spinner";
+import { SidebarCollapseButton } from "@/components/layout/sidebar-collapse-button";
 import type { NavItem } from "@/lib/nav";
 
 const ICONS: Record<string, LucideIcon> = {
@@ -41,7 +43,44 @@ const SECTION_LABELS: Record<NavItem["section"], string | null> = {
   main: null,
   operations: "Operations",
   admin: "Administration",
+  system: "System",
 };
+
+/** Must be a direct child of <Link> for useLinkStatus() to work. */
+function SidebarLinkContent({
+  href,
+  label,
+  active,
+}: {
+  href: string;
+  label: string;
+  active: boolean;
+}) {
+  const { pending } = useLinkStatus();
+  const Icon = ICONS[href] ?? LayoutDashboard;
+
+  return (
+    <>
+      {pending ? (
+        <BarSpinner size={16} className="shrink-0" />
+      ) : (
+        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+      )}
+      {label}
+      <span className="sr-only">{active ? " (current)" : ""}</span>
+    </>
+  );
+}
+
+function StaticLinkContent({ href, label }: { href: string; label: string }) {
+  const Icon = ICONS[href] ?? LayoutDashboard;
+  return (
+    <>
+      <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+      {label}
+    </>
+  );
+}
 
 export function Sidebar({ items }: { items: NavItem[] }) {
   const pathname = usePathname();
@@ -53,16 +92,20 @@ export function Sidebar({ items }: { items: NavItem[] }) {
 
   return (
     <aside className="flex h-full w-56 shrink-0 flex-col border-r border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
-      <div className="flex h-14 items-center border-b border-zinc-200 px-4 dark:border-zinc-800">
+      <div className="flex h-14 items-center justify-between border-b border-zinc-200 px-4 dark:border-zinc-800">
         <Link href="/dashboard" className="flex items-center gap-2 font-semibold tracking-tight">
           <span className="flex h-7 w-7 items-center justify-center rounded bg-zinc-900 text-xs font-bold text-white dark:bg-zinc-100 dark:text-zinc-900">
             A
           </span>
-          <span className="text-sm">AMS Box CRM</span>
+          <span className="text-sm">AMS Lynk</span>
         </Link>
+        <SidebarCollapseButton />
       </div>
 
-      <nav className="flex-1 space-y-4 overflow-y-auto p-3" aria-label="Main navigation">
+      <nav
+        className="flex-1 space-y-4 overflow-y-auto p-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        aria-label="Main navigation"
+      >
         {items.length === 0 ? (
           <p className="px-3 text-sm text-zinc-400">No accessible sections.</p>
         ) : null}
@@ -70,14 +113,6 @@ export function Sidebar({ items }: { items: NavItem[] }) {
         {items.map((item, index) => {
           const showHeader = Boolean(SECTION_LABELS[item.section]) && isFirstInSection(index);
           const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
-          const Icon = ICONS[item.href] ?? LayoutDashboard;
-
-          const link = (
-            <>
-              <Icon className="h-4 w-4" aria-hidden="true" />
-              {item.label}
-            </>
-          );
 
           return (
             <div key={item.href}>
@@ -93,7 +128,7 @@ export function Sidebar({ items }: { items: NavItem[] }) {
                   aria-disabled="true"
                   title="Coming in a later phase"
                 >
-                  {link}
+                  <StaticLinkContent href={item.href} label={item.label} />
                 </span>
               ) : (
                 <Link
@@ -106,7 +141,11 @@ export function Sidebar({ items }: { items: NavItem[] }) {
                   )}
                   aria-current={active ? "page" : undefined}
                 >
-                  {link}
+                  <SidebarLinkContent
+                    href={item.href}
+                    label={item.label}
+                    active={active}
+                  />
                 </Link>
               )}
             </div>

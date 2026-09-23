@@ -12,7 +12,7 @@ export default async function NewStaffPage() {
     <div className="space-y-6">
       <div>
         <h2 className="text-lg font-semibold tracking-tight">Add staff member</h2>
-        <p className="text-sm text-zinc-500">
+        <p className="text-sm text-zinc-500 dark:text-zinc-400">
           Link an existing system user to a staff profile
         </p>
       </div>

@@ -14,6 +14,7 @@ describe("NAV_ITEMS", () => {
     expect(available).toEqual([
       "/dashboard",
       "/leads",
+      "/inbox",
       "/customers",
       "/products",
       "/quotations",
@@ -27,6 +28,8 @@ describe("NAV_ITEMS", () => {
       "/notifications",
       "/audit",
       "/settings",
+      "/settings/users",
+      "/settings/roles",
     ]);
   });
 

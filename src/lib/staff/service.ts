@@ -2,11 +2,22 @@ import "server-only";
 import { Prisma } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
-import { NotFoundError, ValidationError } from "@/lib/errors";
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "@/lib/errors";
 import {
   canTransitionLeave,
   isLeaveStatus,
 } from "@/lib/staff/constants";
+import {
+  TIMEZONE_SETTING_KEY,
+  WORK_END_SETTING_KEY,
+  WORK_START_SETTING_KEY,
+  computeEarlyLeaveMinutes,
+  computeLateMinutes,
+  deriveAttendanceStatus,
+  resolveTimezone,
+  resolveWorkSchedule,
+} from "@/lib/staff/attendance-metrics";
+import { getSetting } from "@/lib/settings/service";
 import type {
   CancelLeaveInput,
   CorrectAttendanceInput,
@@ -19,9 +30,11 @@ import type {
   ListAttendanceQuery,
   ListLeaveQuery,
   ListStaffQuery,
+  SelfAttendanceActionInput,
   UpdateDepartmentInput,
   UpdateLeaveTypeInput,
   UpdateStaffInput,
+  MyAttendanceToday,
 } from "@/lib/staff/schemas";
 import { notify, notifyMany } from "@/lib/notifications/service";
 import { recordAudit } from "@/lib/audit/service";
@@ -127,6 +140,7 @@ const leaveListSelect = {
       firstName: true,
       lastName: true,
       employeeNumber: true,
+      userId: true,
       department: { select: { id: true, name: true } },
     },
   },
@@ -353,7 +367,45 @@ function minutesBetween(a: Date, b: Date): number {
   return Math.max(0, Math.round((b.getTime() - a.getTime()) / 60000));
 }
 
-export async function listAttendance(query: ListAttendanceQuery): Promise<Paged<AttendanceListItem>> {
+async function loadWorkSchedule(): Promise<{
+  start: number;
+  end: number;
+  timeZone: string;
+}> {
+  try {
+    const [startRaw, endRaw, tzRaw] = await Promise.all([
+      getSetting(WORK_START_SETTING_KEY),
+      getSetting(WORK_END_SETTING_KEY),
+      getSetting(TIMEZONE_SETTING_KEY),
+    ]);
+    const { start, end } = resolveWorkSchedule(startRaw, endRaw);
+    return { start, end, timeZone: resolveTimezone(tzRaw) };
+  } catch {
+    const { start, end } = resolveWorkSchedule(null, null);
+    return { start, end, timeZone: resolveTimezone(null) };
+  }
+}
+
+/**
+ * Who may see which rows.
+ * Holders of `{domain}.manage` (or no scope → trusted internal) see everyone;
+ * otherwise only rows linked to the caller's staff profile.
+ */
+export type RecordScope = {
+  userId: string;
+  canViewAll: boolean;
+} | null;
+
+function staffOwnerClause(scope: RecordScope): object | undefined {
+  if (!scope || scope.canViewAll) return undefined;
+  return { staff: { userId: scope.userId } };
+}
+
+export async function listAttendance(
+  query: ListAttendanceQuery,
+  scope?: RecordScope,
+): Promise<Paged<AttendanceListItem>> {
+  const scopeClause = staffOwnerClause(scope ?? null);
   const where: Prisma.AttendanceWhereInput = {
     ...(query.staffId ? { staffId: query.staffId } : {}),
     ...(query.status ? { status: query.status } : {}),
@@ -365,6 +417,7 @@ export async function listAttendance(query: ListAttendanceQuery): Promise<Paged<
           },
         }
       : {}),
+    ...(scopeClause ? { AND: [scopeClause] } : {}),
   };
 
   const orderBy: Prisma.AttendanceOrderByWithRelationInput =
@@ -402,18 +455,24 @@ export async function markAttendance(input: CreateAttendanceInput): Promise<Atte
   const checkOut = input.checkOut ? new Date(input.checkOut) : null;
 
   let workMinutes: number | null = null;
-  const earlyLeaveMinutes: number | null = null;
   if (checkIn && checkOut) {
     workMinutes = minutesBetween(checkIn, checkOut);
   }
+
+  const schedule = await loadWorkSchedule();
+  const lateMinutes = computeLateMinutes(checkIn, schedule.start, schedule.timeZone);
+  const earlyLeaveMinutes = computeEarlyLeaveMinutes(checkOut, schedule.end, schedule.timeZone);
+  const status =
+    input.status ?? deriveAttendanceStatus(lateMinutes, earlyLeaveMinutes, "present");
 
   const data: Prisma.AttendanceUncheckedCreateInput = {
     staffId: input.staffId,
     date,
     checkIn,
     checkOut,
-    status: input.status ?? "present",
+    status,
     workMinutes,
+    lateMinutes,
     earlyLeaveMinutes,
     notes: input.notes,
   };
@@ -458,10 +517,14 @@ export async function correctAttendance(
     throw new ValidationError("checkOut must be after checkIn");
   }
 
-  let workMinutes: number | null = existing.workMinutes;
+  let workMinutes: number | null = null;
   if (checkIn && checkOut) {
     workMinutes = minutesBetween(checkIn, checkOut);
   }
+
+  const schedule = await loadWorkSchedule();
+  const lateMinutes = computeLateMinutes(checkIn, schedule.start, schedule.timeZone);
+  const earlyLeaveMinutes = computeEarlyLeaveMinutes(checkOut, schedule.end, schedule.timeZone);
 
   await prisma.attendance.update({
     where: { id },
@@ -470,6 +533,8 @@ export async function correctAttendance(
       checkOut,
       status: input.status ?? "corrected",
       workMinutes,
+      lateMinutes,
+      earlyLeaveMinutes,
       notes: input.notes !== undefined ? input.notes : existing.notes,
       correctedById: actor.id,
       correctionReason: input.reason,
@@ -493,6 +558,227 @@ export async function correctAttendance(
     where: { id },
     select: attendanceListSelect,
   }))!;
+}
+
+export type { MyAttendanceToday };
+
+function toDateOnly(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+async function requireStaffForUser(userId: string) {
+  const staff = await prisma.staff.findUnique({
+    where: { userId },
+    select: {
+      id: true,
+      firstName: true,
+      lastName: true,
+      employmentStatus: true,
+    },
+  });
+  if (!staff) {
+    throw new ValidationError("No staff profile is linked to your account");
+  }
+  if (staff.employmentStatus !== "active") {
+    throw new ValidationError("Only active staff can record attendance");
+  }
+  return staff;
+}
+
+function toMyAttendance(
+  staff: { id: string; firstName: string; lastName: string | null },
+  dateOnly: string,
+  row: {
+    checkIn: Date | null;
+    checkOut: Date | null;
+    status: string;
+    workMinutes: number | null;
+    lateMinutes?: number | null;
+    earlyLeaveMinutes?: number | null;
+  } | null,
+): MyAttendanceToday {
+  const checkIn = row?.checkIn?.toISOString() ?? null;
+  const checkOut = row?.checkOut?.toISOString() ?? null;
+  return {
+    hasStaffProfile: true,
+    staffId: staff.id,
+    staffName: formatStaffName(staff.firstName, staff.lastName),
+    date: dateOnly,
+    checkIn,
+    checkOut,
+    status: row?.status ?? null,
+    workMinutes: row?.workMinutes ?? null,
+    lateMinutes: row?.lateMinutes ?? null,
+    earlyLeaveMinutes: row?.earlyLeaveMinutes ?? null,
+    canCheckIn: Boolean(staff) && !checkIn,
+    canCheckOut: Boolean(checkIn) && !checkOut,
+    isComplete: Boolean(checkIn && checkOut),
+  };
+}
+
+function formatStaffName(firstName: string, lastName?: string | null): string {
+  return [firstName, lastName].filter(Boolean).join(" ");
+}
+
+/** Today's punch-clock status for the signed-in user (self only). */
+export async function getMyAttendanceToday(userId: string): Promise<MyAttendanceToday> {
+  const dateOnly = toDateOnly(new Date());
+  const staff = await prisma.staff.findUnique({
+    where: { userId },
+    select: { id: true, firstName: true, lastName: true, employmentStatus: true },
+  });
+  if (!staff) {
+    return {
+      hasStaffProfile: false,
+      staffId: null,
+      staffName: null,
+      date: dateOnly,
+      checkIn: null,
+      checkOut: null,
+      status: null,
+      workMinutes: null,
+      lateMinutes: null,
+      earlyLeaveMinutes: null,
+      canCheckIn: false,
+      canCheckOut: false,
+      isComplete: false,
+    };
+  }
+
+  const date = new Date(dateOnly);
+  const row = await prisma.attendance.findUnique({
+    where: { staffId_date: { staffId: staff.id, date } },
+    select: {
+      checkIn: true,
+      checkOut: true,
+      status: true,
+      workMinutes: true,
+      lateMinutes: true,
+      earlyLeaveMinutes: true,
+    },
+  });
+
+  const active = staff.employmentStatus === "active";
+  const result = toMyAttendance(staff, dateOnly, row);
+  if (!active) {
+    result.canCheckIn = false;
+    result.canCheckOut = false;
+  }
+  return result;
+}
+
+/** Employee self check-in for today. Idempotent-ish: conflicts if already checked in. */
+export async function selfCheckIn(
+  userId: string,
+  input?: SelfAttendanceActionInput,
+): Promise<MyAttendanceToday> {
+  const staff = await requireStaffForUser(userId);
+  const dateOnly = toDateOnly(new Date());
+  const date = new Date(dateOnly);
+  const now = new Date();
+
+  const existing = await prisma.attendance.findUnique({
+    where: { staffId_date: { staffId: staff.id, date } },
+    select: { id: true, checkIn: true, checkOut: true },
+  });
+
+  if (existing?.checkIn) {
+    throw new ConflictError("Already checked in for today");
+  }
+
+  const schedule = await loadWorkSchedule();
+  const lateMinutes = computeLateMinutes(now, schedule.start, schedule.timeZone);
+  const status = deriveAttendanceStatus(lateMinutes, null, "present");
+
+  if (existing) {
+    await prisma.attendance.update({
+      where: { id: existing.id },
+      data: {
+        checkIn: now,
+        status,
+        lateMinutes,
+        earlyLeaveMinutes: null,
+        workMinutes: null,
+        ...(input?.notes !== undefined ? { notes: input.notes } : {}),
+      },
+    });
+  } else {
+    try {
+      await prisma.attendance.create({
+        data: {
+          staffId: staff.id,
+          date,
+          checkIn: now,
+          status,
+          lateMinutes,
+          earlyLeaveMinutes: null,
+          notes: input?.notes,
+        },
+      });
+    } catch (error) {
+      // Unique(staffId, date) race — another request already created the row.
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === "P2002"
+      ) {
+        throw new ConflictError("Already checked in for today");
+      }
+      throw error;
+    }
+  }
+
+  return getMyAttendanceToday(userId);
+}
+
+/** Employee self check-out for today. Requires a prior check-in. */
+export async function selfCheckOut(
+  userId: string,
+  input?: SelfAttendanceActionInput,
+): Promise<MyAttendanceToday> {
+  const staff = await requireStaffForUser(userId);
+  const dateOnly = toDateOnly(new Date());
+  const date = new Date(dateOnly);
+  const now = new Date();
+
+  const existing = await prisma.attendance.findUnique({
+    where: { staffId_date: { staffId: staff.id, date } },
+    select: { id: true, checkIn: true, checkOut: true, notes: true, status: true },
+  });
+
+  if (!existing?.checkIn) {
+    throw new ConflictError("Check in before checking out");
+  }
+  if (existing.checkOut) {
+    throw new ConflictError("Already checked out for today");
+  }
+
+  const workMinutes = minutesBetween(existing.checkIn, now);
+  const schedule = await loadWorkSchedule();
+  const lateMinutes = computeLateMinutes(existing.checkIn, schedule.start, schedule.timeZone);
+  const earlyLeaveMinutes = computeEarlyLeaveMinutes(now, schedule.end, schedule.timeZone);
+  const status =
+    existing.status === "corrected"
+      ? "corrected"
+      : deriveAttendanceStatus(lateMinutes, earlyLeaveMinutes, "present");
+
+  await prisma.attendance.update({
+    where: { id: existing.id },
+    data: {
+      checkOut: now,
+      workMinutes,
+      lateMinutes,
+      earlyLeaveMinutes,
+      status,
+      ...(input?.notes !== undefined
+        ? { notes: input.notes }
+        : {}),
+    },
+  });
+
+  return getMyAttendanceToday(userId);
 }
 
 /* ---------- leave types ---------- */
@@ -543,7 +829,19 @@ export async function updateLeaveType(id: string, input: UpdateLeaveTypeInput) {
 
 /* ---------- leave requests ---------- */
 
-export async function listLeaveRequests(query: ListLeaveQuery): Promise<Paged<LeaveListItem>> {
+/** @see RecordScope */
+export type LeaveScope = RecordScope;
+
+function leaveWhereForScope(scope: LeaveScope): Prisma.LeaveRequestWhereInput | undefined {
+  if (!scope || scope.canViewAll) return undefined;
+  return { staff: { userId: scope.userId } };
+}
+
+export async function listLeaveRequests(
+  query: ListLeaveQuery,
+  scope?: LeaveScope,
+): Promise<Paged<LeaveListItem>> {
+  const scopeClause = leaveWhereForScope(scope ?? null);
   const where: Prisma.LeaveRequestWhereInput = {
     ...(query.staffId ? { staffId: query.staffId } : {}),
     ...(query.status ? { status: query.status } : {}),
@@ -556,6 +854,7 @@ export async function listLeaveRequests(query: ListLeaveQuery): Promise<Paged<Le
           },
         }
       : {}),
+    ...(scopeClause ? { AND: [scopeClause] } : {}),
   };
 
   const orderBy: Prisma.LeaveRequestOrderByWithRelationInput =
@@ -585,22 +884,49 @@ export async function listLeaveRequests(query: ListLeaveQuery): Promise<Paged<Le
   };
 }
 
-export async function getLeaveRequest(id: string) {
+export async function getLeaveRequest(id: string, scope?: LeaveScope) {
   const request = await prisma.leaveRequest.findUnique({
     where: { id },
     include: {
-      staff: { select: { id: true, firstName: true, lastName: true, employeeNumber: true } },
+      staff: {
+        select: {
+          id: true,
+          firstName: true,
+          lastName: true,
+          employeeNumber: true,
+          userId: true,
+        },
+      },
       leaveType: { select: { id: true, name: true, payType: true } },
       decidedBy: { select: userSelect },
     },
   });
   if (!request) throw new NotFoundError("Leave request not found");
+  if (scope && !scope.canViewAll && request.staff.userId !== scope.userId) {
+    throw new NotFoundError("Leave request not found");
+  }
   return request;
 }
 
-export async function createLeaveRequest(input: CreateLeaveRequestInput): Promise<LeaveListItem> {
+export async function createLeaveRequest(
+  input: CreateLeaveRequestInput,
+  scope?: LeaveScope,
+): Promise<LeaveListItem> {
+  let staffId = input.staffId;
+  if (scope && !scope.canViewAll) {
+    const own = await prisma.staff.findUnique({
+      where: { userId: scope.userId },
+      select: { id: true },
+    });
+    if (!own) throw new ForbiddenError("No staff profile is linked to your account");
+    if (input.staffId !== own.id) {
+      throw new ForbiddenError("You can only request leave for yourself");
+    }
+    staffId = own.id;
+  }
+
   const staff = await prisma.staff.findUnique({
-    where: { id: input.staffId },
+    where: { id: staffId },
     select: { id: true },
   });
   if (!staff) throw new ValidationError("Staff member not found");
@@ -612,7 +938,7 @@ export async function createLeaveRequest(input: CreateLeaveRequestInput): Promis
 
   const created = await prisma.leaveRequest.create({
     data: {
-      staffId: input.staffId,
+      staffId,
       leaveTypeId: input.leaveTypeId,
       startDate: new Date(input.startDate),
       endDate: new Date(input.endDate),
@@ -655,8 +981,9 @@ export async function decideLeave(
   id: string,
   input: DecideLeaveInput,
   actor: StaffActor,
+  scope?: LeaveScope,
 ): Promise<LeaveListItem> {
-  const request = await getLeaveRequest(id);
+  const request = await getLeaveRequest(id, scope);
   if (!isLeaveStatus(request.status)) {
     throw new ValidationError("Invalid current leave status");
   }
@@ -713,8 +1040,9 @@ export async function cancelLeave(
   id: string,
   input: CancelLeaveInput,
   actor: StaffActor,
+  scope?: LeaveScope,
 ): Promise<LeaveListItem> {
-  const request = await getLeaveRequest(id);
+  const request = await getLeaveRequest(id, scope);
   if (!isLeaveStatus(request.status)) {
     throw new ValidationError("Invalid current leave status");
   }

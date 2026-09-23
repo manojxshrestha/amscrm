@@ -11,6 +11,10 @@ describe("isPublicPath", () => {
     expect(isPublicPath("/api/integrations/enquiry")).toBe(true);
   });
 
+  it("allows the Meta social webhook", () => {
+    expect(isPublicPath("/api/integrations/meta/webhook")).toBe(true);
+  });
+
   it("allows NextAuth routes", () => {
     expect(isPublicPath("/api/auth/session")).toBe(true);
     expect(isPublicPath("/api/auth/signin")).toBe(true);

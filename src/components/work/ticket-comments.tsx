@@ -68,7 +68,7 @@ export function TicketComments({
   return (
     <div className="mt-3 space-y-4">
       {error ? (
-        <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{error}</div>
+        <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">{error}</div>
       ) : null}
 
       <form onSubmit={addComment} className="space-y-2">
@@ -77,9 +77,9 @@ export function TicketComments({
           onChange={(e) => setBody(e.target.value)}
           rows={3}
           placeholder="Add a comment…"
-          className="w-full rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm focus:border-zinc-400 focus:outline-none"
+          className="w-full rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm focus:border-zinc-400 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
         />
-        <label className="flex items-center gap-2 text-sm text-zinc-600">
+        <label className="flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-400">
           <input
             type="checkbox"
             checked={isInternal}
@@ -106,11 +106,13 @@ export function TicketComments({
               key={c.id}
               className={cn(
                 "rounded-md border px-3 py-2",
-                c.isInternal ? "border-amber-200 bg-amber-50" : "border-zinc-100 bg-zinc-50",
+                c.isInternal
+                  ? "border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950"
+                  : "border-zinc-100 bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-800/60",
               )}
             >
               <div className="flex items-center justify-between text-xs text-zinc-500">
-                <span className="font-medium text-zinc-700">
+                <span className="font-medium text-zinc-700 dark:text-zinc-300">
                   {c.userName}
                   {c.isInternal ? <span className="ml-2 text-amber-700">Internal</span> : null}
                 </span>

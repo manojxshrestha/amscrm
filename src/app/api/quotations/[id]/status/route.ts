@@ -30,6 +30,6 @@ export const PATCH = createApiHandler(async (req: NextRequest, ctx: Params) => {
     await requirePermission("quotations.send");
   }
 
-  const quote = await changeQuoteStatus(id, parsed.data, { id: actor.id });
+  const quote = await changeQuoteStatus(id, parsed.data, actor);
   return apiSuccess(quote, requestId);
 });

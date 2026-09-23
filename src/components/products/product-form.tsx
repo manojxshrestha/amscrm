@@ -6,15 +6,15 @@ import { useState } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
+  inputClass,
+  labelClass,
+  selectClass,
+  textareaClass,
+} from "@/components/ui/form-controls";
+import {
   PRODUCT_AVAILABILITY,
   PRODUCT_TYPES,
 } from "@/lib/products/constants";
-
-export const inputClass =
-  "h-9 w-full rounded-md border border-zinc-200 bg-white px-3 text-sm focus:border-zinc-400 focus:outline-none";
-export const labelClass = "block text-xs font-medium text-zinc-600 mb-1";
-export const selectClass =
-  "h-9 w-full rounded-md border border-zinc-200 bg-white px-2 text-sm focus:border-zinc-400 focus:outline-none";
 
 type CategoryOption = { id: string; name: string; slug: string };
 
@@ -102,7 +102,7 @@ export function ProductForm({ mode, productId, categories, defaultValues }: Prod
   return (
     <form onSubmit={onSubmit} className="space-y-6">
       {error ? (
-        <div className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
+        <div className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-300">
           {error}
         </div>
       ) : null}
@@ -131,7 +131,7 @@ export function ProductForm({ mode, productId, categories, defaultValues }: Prod
           name="description"
           rows={3}
           defaultValue={defaultValues?.description ?? ""}
-          className="w-full rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm focus:border-zinc-400 focus:outline-none"
+          className={textareaClass}
         />
       </div>
 
@@ -242,7 +242,7 @@ export function ProductForm({ mode, productId, categories, defaultValues }: Prod
           </select>
         </div>
         <div className="flex items-end pb-2">
-          <label className="flex items-center gap-2 text-sm text-zinc-700">
+          <label className="flex items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300">
             <input
               type="checkbox"
               name="isActive"
@@ -263,7 +263,7 @@ export function ProductForm({ mode, productId, categories, defaultValues }: Prod
           name="notes"
           rows={3}
           defaultValue={defaultValues?.notes ?? ""}
-          className="w-full rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm focus:border-zinc-400 focus:outline-none"
+          className={textareaClass}
         />
       </div>
 

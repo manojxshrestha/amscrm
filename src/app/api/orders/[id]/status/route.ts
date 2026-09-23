@@ -22,6 +22,6 @@ export const PATCH = createApiHandler(async (req: NextRequest, ctx: Params) => {
     throw new ValidationError("Invalid status data", z.treeifyError(parsed.error));
   }
 
-  const order = await changeOrderStatus(id, parsed.data, { id: actor.id });
+  const order = await changeOrderStatus(id, parsed.data, actor);
   return apiSuccess(order, requestId);
 });

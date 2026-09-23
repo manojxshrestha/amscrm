@@ -19,8 +19,9 @@ import type {
 } from "@/lib/leads/schemas";
 import { notify } from "@/lib/notifications/service";
 import { recordAudit } from "@/lib/audit/service";
+import { applyScope, canViewAll, type ScopeActor } from "@/lib/rbac/scope";
 
-export type LeadActor = {
+export type LeadActor = ScopeActor & {
   id: string;
 };
 
@@ -58,8 +59,11 @@ const leadListSelect = {
 
 export type LeadListItem = Prisma.LeadGetPayload<{ select: typeof leadListSelect }>;
 
-export async function listLeads(query: ListLeadsQuery): Promise<Paged<LeadListItem>> {
-  const where: Prisma.LeadWhereInput = {
+export async function listLeads(
+  query: ListLeadsQuery,
+  scope?: ScopeActor,
+): Promise<Paged<LeadListItem>> {
+  const baseWhere: Prisma.LeadWhereInput = {
     deletedAt: null,
     ...(query.includeArchived ? {} : { archivedAt: null }),
     ...(query.status ? { status: query.status } : {}),
@@ -77,6 +81,7 @@ export async function listLeads(query: ListLeadsQuery): Promise<Paged<LeadListIt
         }
       : {}),
   };
+  const where = applyScope(baseWhere, scope, "leads");
 
   const [total, items] = await Promise.all([
     prisma.lead.count({ where }),
@@ -98,9 +103,9 @@ export async function listLeads(query: ListLeadsQuery): Promise<Paged<LeadListIt
   };
 }
 
-export async function getLead(id: string) {
+export async function getLead(id: string, scope?: ScopeActor) {
   const lead = await prisma.lead.findFirst({
-    where: { id, deletedAt: null },
+    where: applyScope({ id, deletedAt: null }, scope, "leads"),
     include: {
       assignedTo: { select: userSelect },
       owner: { select: userSelect },
@@ -160,8 +165,7 @@ export async function createLead(input: CreateLeadInput, actor: LeadActor) {
 }
 
 export async function updateLead(id: string, input: UpdateLeadInput, actor: LeadActor) {
-  await getLead(id);
-  void actor;
+  await getLead(id, actor);
 
   const data: Prisma.LeadUpdateInput = {};
   if (input.title !== undefined) data.title = input.title;
@@ -190,7 +194,7 @@ export async function updateLead(id: string, input: UpdateLeadInput, actor: Lead
   }
 
   if (Object.keys(data).length === 0) {
-    return getLead(id);
+    return getLead(id, actor);
   }
 
   return prisma.lead.update({
@@ -208,7 +212,7 @@ export async function changeLeadStatus(
   input: ChangeStatusInput,
   actor: LeadActor,
 ) {
-  const lead = await getLead(id);
+  const lead = await getLead(id, actor);
   if (!isLeadStatus(input.status)) {
     throw new ValidationError("Invalid status");
   }
@@ -252,7 +256,7 @@ export async function changeLeadStatus(
 }
 
 export async function assignLead(id: string, input: AssignLeadInput, actor: LeadActor) {
-  const lead = await getLead(id);
+  const lead = await getLead(id, actor);
 
   if (input.assignedToId) {
     const assignee = await prisma.user.findFirst({
@@ -310,7 +314,7 @@ export async function assignLead(id: string, input: AssignLeadInput, actor: Lead
 }
 
 export async function addLeadActivity(id: string, input: CreateActivityInput, actor: LeadActor) {
-  await getLead(id);
+  await getLead(id, actor);
   return prisma.leadActivity.create({
     data: {
       leadId: id,
@@ -323,8 +327,8 @@ export async function addLeadActivity(id: string, input: CreateActivityInput, ac
   });
 }
 
-export async function listLeadActivities(id: string) {
-  await getLead(id);
+export async function listLeadActivities(id: string, scope?: ScopeActor) {
+  await getLead(id, scope);
   return prisma.leadActivity.findMany({
     where: { leadId: id },
     orderBy: { createdAt: "desc" },
@@ -333,22 +337,51 @@ export async function listLeadActivities(id: string) {
   });
 }
 
-export async function listFollowUps(options: {
-  status?: string;
-  assignedToId?: string;
-  dueOnOrBefore?: Date;
-  leadId?: string;
-  limit?: number;
-}) {
+export async function listFollowUps(
+  options: {
+    status?: string;
+    assignedToId?: string;
+    dueOnOrBefore?: Date;
+    leadId?: string;
+    limit?: number;
+  },
+  scope?: ScopeActor,
+) {
+  const baseWhere: Prisma.FollowUpWhereInput = {
+    ...(options.status ? { status: options.status } : {}),
+    ...(options.assignedToId ? { assignedToId: options.assignedToId } : {}),
+    ...(options.leadId ? { leadId: options.leadId } : {}),
+    ...(options.dueOnOrBefore
+      ? { dueDate: { lte: options.dueOnOrBefore } }
+      : {}),
+  };
+
+  let where: Prisma.FollowUpWhereInput = baseWhere;
+  if (scope && !canViewAll(scope, "leads")) {
+    where = {
+      AND: [
+        baseWhere,
+        {
+          OR: [
+            { assignedToId: scope.id },
+            { createdById: scope.id },
+            {
+              lead: {
+                OR: [
+                  { assignedToId: scope.id },
+                  { ownerId: scope.id },
+                  { createdById: scope.id },
+                ],
+              },
+            },
+          ],
+        },
+      ],
+    };
+  }
+
   return prisma.followUp.findMany({
-    where: {
-      ...(options.status ? { status: options.status } : {}),
-      ...(options.assignedToId ? { assignedToId: options.assignedToId } : {}),
-      ...(options.leadId ? { leadId: options.leadId } : {}),
-      ...(options.dueOnOrBefore
-        ? { dueDate: { lte: options.dueOnOrBefore } }
-        : {}),
-    },
+    where,
     orderBy: [{ dueDate: "asc" }, { dueTime: "asc" }],
     take: options.limit ?? 50,
     include: {
@@ -360,7 +393,7 @@ export async function listFollowUps(options: {
 
 export async function createFollowUp(input: CreateFollowUpInput, actor: LeadActor) {
   if (input.leadId) {
-    await getLead(input.leadId);
+    await getLead(input.leadId, actor);
   }
 
   return prisma.followUp.create({
@@ -381,11 +414,24 @@ export async function createFollowUp(input: CreateFollowUpInput, actor: LeadActo
   });
 }
 
-export async function updateFollowUp(id: string, input: UpdateFollowUpInput, actor: LeadActor) {
-  void actor;
+export async function updateFollowUp(
+  id: string,
+  input: UpdateFollowUpInput,
+  actor: LeadActor,
+) {
   const existing = await prisma.followUp.findFirst({ where: { id } });
   if (!existing) {
     throw new NotFoundError("Follow-up not found");
+  }
+
+  if (!canViewAll(actor, "leads")) {
+    const isMine =
+      existing.assignedToId === actor.id || existing.createdById === actor.id;
+    if (!isMine && existing.leadId) {
+      await getLead(existing.leadId, actor);
+    } else if (!isMine) {
+      throw new NotFoundError("Follow-up not found");
+    }
   }
 
   const data: Prisma.FollowUpUpdateInput = {};
@@ -414,37 +460,104 @@ export async function updateFollowUp(id: string, input: UpdateFollowUpInput, act
   });
 }
 
-export async function countOpenLeads(): Promise<number> {
-  return prisma.lead.count({
-    where: {
-      deletedAt: null,
-      archivedAt: null,
-      status: { in: OPEN_LEAD_STATUSES },
-    },
-  });
+export async function countOpenLeads(scope?: ScopeActor): Promise<number> {
+  const baseWhere: Prisma.LeadWhereInput = {
+    deletedAt: null,
+    archivedAt: null,
+    status: { in: OPEN_LEAD_STATUSES },
+  };
+  return prisma.lead.count({ where: applyScope(baseWhere, scope, "leads") });
 }
 
-export async function countFollowUpsDueToday(now = new Date()): Promise<number> {
+export async function countFollowUpsDueToday(now = new Date(), scope?: ScopeActor): Promise<number> {
   const startOfDay = new Date(now);
   startOfDay.setHours(0, 0, 0, 0);
   const endOfDay = new Date(now);
   endOfDay.setHours(23, 59, 59, 999);
 
-  return prisma.followUp.count({
-    where: {
-      status: "pending",
-      dueDate: { gte: startOfDay, lte: endOfDay },
-    },
-  });
+  const baseWhere: Prisma.FollowUpWhereInput = {
+    status: "pending",
+    dueDate: { gte: startOfDay, lte: endOfDay },
+  };
+
+  let where: Prisma.FollowUpWhereInput = baseWhere;
+  if (scope && !canViewAll(scope, "leads")) {
+    where = {
+      AND: [
+        baseWhere,
+        {
+          OR: [
+            { assignedToId: scope.id },
+            { createdById: scope.id },
+            {
+              lead: {
+                OR: [
+                  { assignedToId: scope.id },
+                  { ownerId: scope.id },
+                  { createdById: scope.id },
+                ],
+              },
+            },
+          ],
+        },
+      ],
+    };
+  }
+
+  return prisma.followUp.count({ where });
 }
 
-export async function getPipelineBoard(limitPerColumn = 20) {
+/** Pending follow-ups with dueDate strictly before the start of the given day. */
+export async function countFollowUpsOverdue(
+  now = new Date(),
+  scope?: ScopeActor,
+): Promise<number> {
+  const startOfDay = new Date(now);
+  startOfDay.setHours(0, 0, 0, 0);
+
+  const baseWhere: Prisma.FollowUpWhereInput = {
+    status: "pending",
+    dueDate: { lt: startOfDay },
+  };
+
+  let where: Prisma.FollowUpWhereInput = baseWhere;
+  if (scope && !canViewAll(scope, "leads")) {
+    where = {
+      AND: [
+        baseWhere,
+        {
+          OR: [
+            { assignedToId: scope.id },
+            { createdById: scope.id },
+            {
+              lead: {
+                OR: [
+                  { assignedToId: scope.id },
+                  { ownerId: scope.id },
+                  { createdById: scope.id },
+                ],
+              },
+            },
+          ],
+        },
+      ],
+    };
+  }
+
+  return prisma.followUp.count({ where });
+}
+
+export async function getPipelineBoard(limitPerColumn = 20, scope?: ScopeActor) {
   const statuses = OPEN_LEAD_STATUSES;
   const groups = await Promise.all(
     statuses.map(async (status) => ({
       status,
       leads: await prisma.lead.findMany({
-        where: { status, deletedAt: null, archivedAt: null },
+        where: applyScope(
+          { status, deletedAt: null, archivedAt: null },
+          scope,
+          "leads",
+        ),
         select: {
           id: true,
           title: true,

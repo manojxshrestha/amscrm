@@ -7,5 +7,8 @@ export function isPublicPath(pathname: string): boolean {
   if (pathname === "/api/integrations/enquiry") {
     return true;
   }
+  if (pathname === "/api/integrations/meta/webhook") {
+    return true;
+  }
   return pathname.startsWith("/api/auth/");
 }

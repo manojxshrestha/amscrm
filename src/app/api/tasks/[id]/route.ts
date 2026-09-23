@@ -13,16 +13,16 @@ type Params = { params: Promise<{ id: string }> };
 
 export const GET = createApiHandler(async (req: NextRequest, ctx: Params) => {
   const requestId = getRequestId(req);
-  await requirePermission("tasks.view");
+  const user = await requirePermission("tasks.view");
   const { id } = await ctx.params;
 
-  const task = await getTask(id);
+  const task = await getTask(id, user);
   return apiSuccess(task, requestId);
 });
 
 export const PATCH = createApiHandler(async (req: NextRequest, ctx: Params) => {
   const requestId = getRequestId(req);
-  await requirePermission("tasks.update");
+  const actor = await requirePermission("tasks.update");
   const { id } = await ctx.params;
 
   const body = await req.json();
@@ -31,15 +31,15 @@ export const PATCH = createApiHandler(async (req: NextRequest, ctx: Params) => {
     throw new ValidationError("Invalid task data", z.treeifyError(parsed.error));
   }
 
-  const task = await updateTask(id, parsed.data);
+  const task = await updateTask(id, parsed.data, actor);
   return apiSuccess(task, requestId);
 });
 
 export const DELETE = createApiHandler(async (req: NextRequest, ctx: Params) => {
   const requestId = getRequestId(req);
-  await requirePermission("tasks.delete");
+  const actor = await requirePermission("tasks.delete");
   const { id } = await ctx.params;
 
-  await deleteTask(id);
+  await deleteTask(id, actor);
   return apiSuccess({ ok: true }, requestId);
 });

@@ -12,6 +12,6 @@ export const POST = createApiHandler<Ctx>(async (req: NextRequest, ctx) => {
   const actor = await requirePermission("leads.update");
   const { id } = await ctx.params;
 
-  const followUp = await updateFollowUp(id, { status: "completed" }, { id: actor.id });
+  const followUp = await updateFollowUp(id, { status: "completed" }, actor);
   return apiSuccess(followUp, requestId);
 });

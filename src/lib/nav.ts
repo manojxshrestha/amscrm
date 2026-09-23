@@ -7,12 +7,13 @@ export type NavItem = {
   permission: PermissionCode;
   /** false until the module ships in a later phase */
   available: boolean;
-  section: "main" | "operations" | "admin";
+  section: "main" | "operations" | "admin" | "system";
 };
 
 export const NAV_ITEMS: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", permission: "dashboard.view", available: true, section: "main" },
   { href: "/leads", label: "Leads", permission: "leads.view", available: true, section: "main" },
+  { href: "/inbox", label: "Inbox", permission: "messages.view", available: true, section: "main" },
   { href: "/customers", label: "Customers", permission: "customers.view", available: true, section: "main" },
   { href: "/products", label: "Products", permission: "products.view", available: true, section: "main" },
   { href: "/quotations", label: "Quotations", permission: "quotations.view", available: true, section: "main" },
@@ -23,9 +24,11 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/attendance", label: "Attendance", permission: "attendance.view", available: true, section: "admin" },
   { href: "/leave", label: "Leave", permission: "leave.view", available: true, section: "admin" },
   { href: "/reports", label: "Reports", permission: "reports.view", available: true, section: "admin" },
-  { href: "/notifications", label: "Notifications", permission: "dashboard.view", available: true, section: "main" },
-  { href: "/audit", label: "Audit logs", permission: "audit.view", available: true, section: "admin" },
-  { href: "/settings", label: "Settings", permission: "settings.manage", available: true, section: "admin" },
+  { href: "/notifications", label: "Notifications", permission: "dashboard.view", available: true, section: "system" },
+  { href: "/audit", label: "Audit logs", permission: "audit.view", available: true, section: "system" },
+  { href: "/settings", label: "Settings", permission: "settings.manage", available: true, section: "system" },
+  { href: "/settings/users", label: "Users", permission: "users.manage", available: true, section: "system" },
+  { href: "/settings/roles", label: "Roles", permission: "roles.manage", available: true, section: "system" },
 ];
 
 export function filterNavForPrincipal(

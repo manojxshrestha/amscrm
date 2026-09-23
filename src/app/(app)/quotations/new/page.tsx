@@ -37,14 +37,14 @@ export default async function NewQuotationPage() {
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-lg font-semibold tracking-tight">New quotation</h2>
-          <p className="text-sm text-zinc-500">Create a draft quotation with line items</p>
+          <p className="text-sm text-zinc-500 dark:text-zinc-400">Create a draft quotation with line items</p>
         </div>
         <Link href="/quotations" className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
           Back to quotations
         </Link>
       </div>
 
-      <div className="max-w-4xl rounded-lg border border-zinc-200 bg-white p-6">
+      <div className="max-w-4xl rounded-lg border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">
         <QuotationForm
           mode="create"
           customers={customers}

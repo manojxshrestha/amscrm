@@ -13,10 +13,10 @@ type Params = { params: Promise<{ id: string }> };
 
 export const GET = createApiHandler(async (req: NextRequest, ctx: Params) => {
   const requestId = getRequestId(req);
-  await requirePermission("quotations.view");
+  const user = await requirePermission("quotations.view");
   const { id } = await ctx.params;
 
-  const revisions = await listRevisions(id);
+  const revisions = await listRevisions(id, user);
   return apiSuccess(revisions, requestId);
 });
 
@@ -31,6 +31,6 @@ export const POST = createApiHandler(async (req: NextRequest, ctx: Params) => {
     throw new ValidationError("Invalid revision data", z.treeifyError(parsed.error));
   }
 
-  const quote = await createRevision(id, parsed.data, { id: actor.id });
+  const quote = await createRevision(id, parsed.data, actor);
   return apiSuccess(quote, requestId, { status: 201 });
 });

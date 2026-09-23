@@ -17,7 +17,7 @@ const listQuerySchema = z.object({
 
 export const GET = createApiHandler(async (req: NextRequest) => {
   const requestId = getRequestId(req);
-  await requirePermission("leads.view");
+  const actor = await requirePermission("leads.view");
 
   const url = new URL(req.url);
   const parsed = listQuerySchema.safeParse(Object.fromEntries(url.searchParams));
@@ -33,12 +33,15 @@ export const GET = createApiHandler(async (req: NextRequest) => {
     dueOnOrBefore = end;
   }
 
-  const items = await listFollowUps({
-    status: parsed.data.status,
-    leadId: parsed.data.leadId,
-    assignedToId: parsed.data.assignedToId,
-    dueOnOrBefore,
-  });
+  const items = await listFollowUps(
+    {
+      status: parsed.data.status,
+      leadId: parsed.data.leadId,
+      assignedToId: parsed.data.assignedToId,
+      dueOnOrBefore,
+    },
+    actor,
+  );
 
   return apiSuccess({ items, total: items.length }, requestId);
 });
@@ -53,6 +56,6 @@ export const POST = createApiHandler(async (req: NextRequest) => {
     throw new ValidationError("Invalid follow-up", z.treeifyError(parsed.error));
   }
 
-  const followUp = await createFollowUp(parsed.data, { id: actor.id });
+  const followUp = await createFollowUp(parsed.data, actor);
   return apiSuccess(followUp, requestId, { status: 201 });
 });

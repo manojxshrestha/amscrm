@@ -21,6 +21,6 @@ export const POST = createApiHandler<Ctx>(async (req: NextRequest, ctx) => {
     throw new ValidationError("Invalid assignment", z.treeifyError(parsed.error));
   }
 
-  const customer = await assignCustomer(id, parsed.data, { id: actor.id });
+  const customer = await assignCustomer(id, parsed.data, actor);
   return apiSuccess(customer, requestId);
 });

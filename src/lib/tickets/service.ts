@@ -12,8 +12,9 @@ import type {
   UpdateTicketInput,
 } from "@/lib/tickets/schemas";
 import { notify } from "@/lib/notifications/service";
+import { applyScope, type ScopeActor } from "@/lib/rbac/scope";
 
-export type TicketActor = { id: string };
+export type TicketActor = ScopeActor & { id: string };
 
 export type Paged<T> = {
   items: T[];
@@ -116,10 +117,13 @@ async function assertRelated(
 
 /* ---------- list / get ---------- */
 
-export async function listTickets(query: ListTicketsQuery): Promise<Paged<TicketListItem>> {
+export async function listTickets(
+  query: ListTicketsQuery,
+  scope?: ScopeActor,
+): Promise<Paged<TicketListItem>> {
   const { page, pageSize, q, status, priority, source, assignedToId, customerId, orderId, sort, dir } = query;
 
-  const where: Prisma.TicketWhereInput = {
+  const baseWhere: Prisma.TicketWhereInput = {
     deletedAt: null,
     ...(status && { status }),
     ...(priority && { priority }),
@@ -134,6 +138,7 @@ export async function listTickets(query: ListTicketsQuery): Promise<Paged<Ticket
       ],
     }),
   };
+  const where = applyScope(baseWhere, scope, "tickets");
 
   const [total, items] = await Promise.all([
     prisma.ticket.count({ where }),
@@ -149,9 +154,9 @@ export async function listTickets(query: ListTicketsQuery): Promise<Paged<Ticket
   return { items, total, page, limit: pageSize, pageCount: Math.ceil(total / pageSize) };
 }
 
-export async function getTicket(id: string): Promise<TicketDetail> {
+export async function getTicket(id: string, scope?: ScopeActor): Promise<TicketDetail> {
   const ticket = await prisma.ticket.findFirst({
-    where: { id, deletedAt: null },
+    where: applyScope({ id, deletedAt: null }, scope, "tickets"),
     include: ticketDetailInclude,
   });
   if (!ticket) throw new NotFoundError("Ticket not found");
@@ -200,8 +205,12 @@ export async function createTicket(input: CreateTicketInput, actor: TicketActor)
   return ticket;
 }
 
-export async function updateTicket(id: string, input: UpdateTicketInput): Promise<TicketDetail> {
-  const existing = await getTicket(id);
+export async function updateTicket(
+  id: string,
+  input: UpdateTicketInput,
+  scope?: ScopeActor,
+): Promise<TicketDetail> {
+  const existing = await getTicket(id, scope);
   if (input.assignedToId) await assertUserActive(input.assignedToId);
 
   return prisma.ticket.update({
@@ -217,8 +226,8 @@ export async function updateTicket(id: string, input: UpdateTicketInput): Promis
   });
 }
 
-export async function deleteTicket(id: string): Promise<void> {
-  const existing = await getTicket(id);
+export async function deleteTicket(id: string, scope?: ScopeActor): Promise<void> {
+  const existing = await getTicket(id, scope);
   await prisma.ticket.update({ where: { id: existing.id }, data: { deletedAt: new Date() } });
 }
 
@@ -229,8 +238,7 @@ export async function changeTicketStatus(
   input: ChangeTicketStatusInput,
   actor: TicketActor,
 ): Promise<TicketDetail> {
-  void actor;
-  const existing = await getTicket(id);
+  const existing = await getTicket(id, actor);
   if (!isTicketStatus(existing.status)) {
     throw new ValidationError("Ticket has an unknown current status");
   }
@@ -262,15 +270,15 @@ export async function addTicketComment(
   input: AddTicketCommentInput,
   actor: TicketActor,
 ): Promise<TicketDetail> {
-  const existing = await getTicket(id);
+  const existing = await getTicket(id, actor);
   await prisma.ticketComment.create({
     data: { ticketId: existing.id, body: input.body, isInternal: input.isInternal, userId: actor.id },
   });
-  return getTicket(id);
+  return getTicket(id, actor);
 }
 
 export async function deleteTicketComment(ticketId: string, commentId: string, actor: TicketActor): Promise<void> {
-  const ticket = await getTicket(ticketId);
+  const ticket = await getTicket(ticketId, actor);
   const comment = await prisma.ticketComment.findFirst({ where: { id: commentId, ticketId: ticket.id } });
   if (!comment) throw new NotFoundError("Comment not found");
   if (comment.userId !== actor.id) throw new ValidationError("You can only delete your own comments");
@@ -279,8 +287,10 @@ export async function deleteTicketComment(ticketId: string, commentId: string, a
 
 /* ---------- counts (dashboard) ---------- */
 
-export async function countOpenTickets(): Promise<number> {
-  return prisma.ticket.count({
-    where: { deletedAt: null, status: { notIn: ["resolved", "closed"] } },
-  });
+export async function countOpenTickets(scope?: ScopeActor): Promise<number> {
+  const baseWhere: Prisma.TicketWhereInput = {
+    deletedAt: null,
+    status: { notIn: ["resolved", "closed"] },
+  };
+  return prisma.ticket.count({ where: applyScope(baseWhere, scope, "tickets") });
 }

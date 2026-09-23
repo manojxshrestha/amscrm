@@ -25,7 +25,7 @@ export default async function NewTicketPage() {
     <div className="space-y-6">
       <div>
         <h2 className="text-lg font-semibold tracking-tight">New ticket</h2>
-        <p className="text-sm text-zinc-500">Log a customer or internal issue</p>
+        <p className="text-sm text-zinc-500 dark:text-zinc-400">Log a customer or internal issue</p>
       </div>
       <TicketForm
         users={users.map((u) => ({ id: u.id, label: u.name ?? u.email }))}

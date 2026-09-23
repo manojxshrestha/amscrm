@@ -23,8 +23,9 @@ import { computeLineTotal, computeQuoteTotals } from "@/lib/quotations/service";
 import { getQuote } from "@/lib/quotations/service";
 import { notify } from "@/lib/notifications/service";
 import { recordAudit } from "@/lib/audit/service";
+import { applyScope, type ScopeActor } from "@/lib/rbac/scope";
 
-export type OrderActor = { id: string };
+export type OrderActor = ScopeActor & { id: string };
 
 export type Paged<T> = {
   items: T[];
@@ -154,8 +155,11 @@ async function recalculateOrderTotals(orderId: string): Promise<void> {
 
 /* ---------- queries ---------- */
 
-export async function listOrders(query: ListOrdersQuery): Promise<Paged<OrderListItem>> {
-  const where: Prisma.OrderWhereInput = {
+export async function listOrders(
+  query: ListOrdersQuery,
+  scope?: ScopeActor,
+): Promise<Paged<OrderListItem>> {
+  const baseWhere: Prisma.OrderWhereInput = {
     deletedAt: null,
     ...(query.includeArchived ? {} : { archivedAt: null }),
     ...(query.status ? { status: query.status } : {}),
@@ -176,6 +180,7 @@ export async function listOrders(query: ListOrdersQuery): Promise<Paged<OrderLis
         }
       : {}),
   };
+  const where = applyScope(baseWhere, scope, "orders");
 
   const [total, items] = await Promise.all([
     prisma.order.count({ where }),
@@ -197,9 +202,9 @@ export async function listOrders(query: ListOrdersQuery): Promise<Paged<OrderLis
   };
 }
 
-export async function getOrder(id: string): Promise<OrderDetail> {
+export async function getOrder(id: string, scope?: ScopeActor): Promise<OrderDetail> {
   const order = await prisma.order.findFirst({
-    where: { id, deletedAt: null },
+    where: applyScope({ id, deletedAt: null }, scope, "orders"),
     include: orderDetailInclude,
   });
   if (!order) throw new NotFoundError("Order not found");
@@ -268,7 +273,7 @@ export async function createOrder(input: CreateOrderInput, actor: OrderActor) {
   });
 
   await createItems(order.id, input.items);
-  return getOrder(order.id);
+  return getOrder(order.id, actor);
 }
 
 function assertNotFinalOrder(order: OrderDetail, action: string): void {
@@ -280,8 +285,7 @@ function assertNotFinalOrder(order: OrderDetail, action: string): void {
 }
 
 export async function updateOrder(id: string, input: UpdateOrderInput, actor: OrderActor) {
-  const order = await getOrder(id);
-  void actor;
+  const order = await getOrder(id, actor);
   assertNotFinalOrder(order, "update");
 
   if (input.customerId) await assertCustomer(input.customerId);
@@ -328,7 +332,7 @@ export async function updateOrder(id: string, input: UpdateOrderInput, actor: Or
     await recalculateOrderTotals(id);
   }
 
-  return getOrder(id);
+  return getOrder(id, actor);
 }
 
 /* ---------- status workflow ---------- */
@@ -348,7 +352,7 @@ export async function changeOrderStatus(
   input: ChangeOrderStatusInput,
   actor: OrderActor,
 ) {
-  const order = await getOrder(id);
+  const order = await getOrder(id, actor);
   if (input.status === order.status) return order;
 
   if (isFinalOrderStatus(order.status)) {
@@ -405,12 +409,11 @@ export async function changeOrderStatus(
     after: { status: input.status, reason: input.reason ?? null },
   });
 
-  return getOrder(id);
+  return getOrder(id, actor);
 }
 
 export async function assignOrder(id: string, input: AssignOrderInput, actor: OrderActor) {
-  const order = await getOrder(id);
-  void actor;
+  const order = await getOrder(id, actor);
   if (input.assignedToId) {
     const assignee = await prisma.user.findFirst({
       where: { id: input.assignedToId, isActive: true },
@@ -445,14 +448,13 @@ export async function assignOrder(id: string, input: AssignOrderInput, actor: Or
     });
   }
 
-  return getOrder(id);
+  return getOrder(id, actor);
 }
 
 /* ---------- items ---------- */
 
 export async function addOrderItem(orderId: string, input: AddOrderItemInput, actor: OrderActor) {
-  const order = await getOrder(orderId);
-  void actor;
+  const order = await getOrder(orderId, actor);
   assertNotFinalOrder(order, "add items to");
   const maxSort = order.items.reduce((max, i) => Math.max(max, i.sortOrder), -1);
   await prisma.orderItem.create({
@@ -470,16 +472,16 @@ export async function addOrderItem(orderId: string, input: AddOrderItemInput, ac
     },
   });
   await recalculateOrderTotals(orderId);
-  return getOrder(orderId);
+  return getOrder(orderId, actor);
 }
 
 export async function updateOrderItem(itemId: string, input: UpdateOrderItemInput, actor: OrderActor) {
-  void actor;
   const item = await prisma.orderItem.findUnique({
     where: { id: itemId },
     include: { order: { include: orderDetailInclude } },
   });
   if (!item) throw new NotFoundError("Order item not found");
+  await getOrder(item.orderId, actor);
   assertNotFinalOrder(item.order, "update items on");
 
   const quantity = input.quantity ?? item.quantity;
@@ -507,25 +509,26 @@ export async function updateOrderItem(itemId: string, input: UpdateOrderItemInpu
     },
   });
   await recalculateOrderTotals(item.orderId);
-  return getOrder(item.orderId);
+  return getOrder(item.orderId, actor);
 }
 
-export async function deleteOrderItem(itemId: string) {
+export async function deleteOrderItem(itemId: string, scope?: ScopeActor) {
   const item = await prisma.orderItem.findUnique({
     where: { id: itemId },
     include: { order: { include: orderDetailInclude } },
   });
   if (!item) throw new NotFoundError("Order item not found");
+  await getOrder(item.orderId, scope);
   assertNotFinalOrder(item.order, "delete items from");
   await prisma.orderItem.delete({ where: { id: itemId } });
   await recalculateOrderTotals(item.orderId);
-  return getOrder(item.quoteItemId ? item.orderId : item.orderId);
+  return getOrder(item.orderId, scope);
 }
 
 /* ---------- convert accepted quote → order ---------- */
 
 export async function convertQuoteToOrder(quoteId: string, input: ConvertQuoteInput, actor: OrderActor) {
-  const quote = await getQuote(quoteId);
+  const quote = await getQuote(quoteId, actor);
 
   if (quote.status !== "accepted") {
     throw new ValidationError("Only accepted quotations can be converted to orders");
@@ -618,44 +621,45 @@ export async function convertQuoteToOrder(quoteId: string, input: ConvertQuoteIn
     return created;
   });
 
-  return getOrder(order.id);
+  return getOrder(order.id, actor);
 }
 
 /* ---------- archive ---------- */
 
-export async function archiveOrder(id: string, archived: boolean) {
-  await getOrder(id);
+export async function archiveOrder(id: string, archived: boolean, scope?: ScopeActor) {
+  await getOrder(id, scope);
   await prisma.order.update({
     where: { id },
     data: { archivedAt: archived ? new Date() : null },
   });
-  return getOrder(id);
+  return getOrder(id, scope);
 }
 
 /* ---------- dashboard ---------- */
 
-export async function countOrdersInProduction(): Promise<number> {
-  return prisma.order.count({
-    where: {
-      deletedAt: null,
-      archivedAt: null,
-      status: { in: ["processing", "production"] },
-    },
-  });
+export async function countOrdersInProduction(scope?: ScopeActor): Promise<number> {
+  const baseWhere: Prisma.OrderWhereInput = {
+    deletedAt: null,
+    archivedAt: null,
+    status: { in: ["processing", "production"] },
+  };
+  return prisma.order.count({ where: applyScope(baseWhere, scope, "orders") });
 }
 
-export async function countOpenOrders(): Promise<number> {
-  return prisma.order.count({
-    where: {
-      deletedAt: null,
-      archivedAt: null,
-      status: { in: OPEN_ORDER_STATUSES },
-    },
-  });
+export async function countOpenOrders(scope?: ScopeActor): Promise<number> {
+  const baseWhere: Prisma.OrderWhereInput = {
+    deletedAt: null,
+    archivedAt: null,
+    status: { in: OPEN_ORDER_STATUSES },
+  };
+  return prisma.order.count({ where: applyScope(baseWhere, scope, "orders") });
 }
 
-export async function countOrdersReadyForDelivery(): Promise<number> {
-  return prisma.order.count({
-    where: { deletedAt: null, archivedAt: null, status: "ready" },
-  });
+export async function countOrdersReadyForDelivery(scope?: ScopeActor): Promise<number> {
+  const baseWhere: Prisma.OrderWhereInput = {
+    deletedAt: null,
+    archivedAt: null,
+    status: "ready",
+  };
+  return prisma.order.count({ where: applyScope(baseWhere, scope, "orders") });
 }

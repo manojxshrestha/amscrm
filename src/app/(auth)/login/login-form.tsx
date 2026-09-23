@@ -59,7 +59,7 @@ export function LoginForm() {
             <span className="flex h-8 w-8 items-center justify-center rounded bg-zinc-900 text-sm font-bold text-white dark:bg-zinc-100 dark:text-zinc-900">
               A
             </span>
-            <CardTitle className="text-lg">AMS Box CRM</CardTitle>
+            <CardTitle className="text-lg">AMS Lynk</CardTitle>
           </div>
           <CardDescription>Sign in to your account</CardDescription>
         </CardHeader>

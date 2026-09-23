@@ -43,7 +43,13 @@ const sourceLabels: Record<string, string> = {
   customer: "Customer",
 };
 
-async function TicketList({ searchParams }: { searchParams: Search }) {
+async function TicketList({
+  searchParams,
+  scope,
+}: {
+  searchParams: Search;
+  scope: import("@/lib/rbac/scope").ScopeActor;
+}) {
   const parsed = listTicketsQuery.safeParse({
     page: first(searchParams.page) ?? "1",
     pageSize: first(searchParams.pageSize) ?? "20",
@@ -56,7 +62,7 @@ async function TicketList({ searchParams }: { searchParams: Search }) {
   });
 
   const query = parsed.success ? parsed.data : listTicketsQuery.parse({});
-  const result = await listTickets(query);
+  const result = await listTickets(query, scope);
 
   const hasQuery = Boolean(query.q || query.status || query.priority || query.source);
 
@@ -95,12 +101,12 @@ async function TicketList({ searchParams }: { searchParams: Search }) {
           name="q"
           defaultValue={query.q ?? ""}
           placeholder="Search tickets…"
-          className="h-9 w-56 rounded-md border border-zinc-200 bg-white px-3 text-sm focus:border-zinc-400 focus:outline-none"
+          className="h-9 w-56 rounded-md border border-zinc-200 bg-white px-3 text-sm focus:border-zinc-400 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
         />
         <select
           name="status"
           defaultValue={query.status ?? ""}
-          className="h-9 rounded-md border border-zinc-200 bg-white px-2 text-sm"
+          className="h-9 rounded-md border border-zinc-200 bg-white px-2 text-sm dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
         >
           <option value="">All statuses</option>
           {TICKET_STATUSES.map((s) => (
@@ -112,7 +118,7 @@ async function TicketList({ searchParams }: { searchParams: Search }) {
         <select
           name="priority"
           defaultValue={query.priority ?? ""}
-          className="h-9 rounded-md border border-zinc-200 bg-white px-2 text-sm"
+          className="h-9 rounded-md border border-zinc-200 bg-white px-2 text-sm dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
         >
           <option value="">All priorities</option>
           {TICKET_PRIORITIES.map((p) => (
@@ -124,7 +130,7 @@ async function TicketList({ searchParams }: { searchParams: Search }) {
         <select
           name="source"
           defaultValue={query.source ?? ""}
-          className="h-9 rounded-md border border-zinc-200 bg-white px-2 text-sm"
+          className="h-9 rounded-md border border-zinc-200 bg-white px-2 text-sm dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
         >
           <option value="">All sources</option>
           {TICKET_SOURCES.map((s) => (
@@ -135,15 +141,15 @@ async function TicketList({ searchParams }: { searchParams: Search }) {
         </select>
         <button
           type="submit"
-          className="h-9 rounded-md bg-zinc-900 px-3 text-sm font-medium text-white hover:bg-zinc-800"
+          className="h-9 rounded-md bg-zinc-900 px-3 text-sm font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
         >
           Filter
         </button>
       </form>
 
-      <div className="overflow-x-auto rounded-lg border border-zinc-200 bg-white">
+      <div className="overflow-x-auto rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-zinc-200 bg-zinc-50 text-xs uppercase tracking-wide text-zinc-500">
+          <thead className="border-b border-zinc-200 bg-zinc-50 text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400">
             <tr>
               <th className="px-4 py-3 font-medium">#</th>
               <th className="px-4 py-3 font-medium">Subject</th>
@@ -155,12 +161,12 @@ async function TicketList({ searchParams }: { searchParams: Search }) {
               <th className="px-4 py-3 font-medium">Created</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-zinc-100">
+          <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
             {result.items.map((ticket) => (
-              <tr key={ticket.id} className="hover:bg-zinc-50">
-                <td className="px-4 py-3 text-zinc-500">{ticket.ticketNumber}</td>
+              <tr key={ticket.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-800/60">
+                <td className="px-4 py-3 text-zinc-500 dark:text-zinc-400">{ticket.ticketNumber}</td>
                 <td className="px-4 py-3">
-                  <Link href={`/tickets/${ticket.id}`} className="font-medium text-zinc-900 hover:underline">
+                  <Link href={`/tickets/${ticket.id}`} className="font-medium text-zinc-900 hover:underline dark:text-zinc-100">
                     {ticket.subject}
                   </Link>
                 </td>
@@ -170,17 +176,17 @@ async function TicketList({ searchParams }: { searchParams: Search }) {
                 <td className="px-4 py-3">
                   <TicketPriorityBadge priority={ticket.priority} />
                 </td>
-                <td className="px-4 py-3 text-zinc-600">{sourceLabels[ticket.source] ?? ticket.source}</td>
-                <td className="px-4 py-3 text-zinc-600">{ticket.customer?.name ?? "—"}</td>
-                <td className="px-4 py-3 text-zinc-600">{ticket.assignedTo?.name ?? "—"}</td>
-                <td className="px-4 py-3 text-zinc-600">{formatDate(ticket.createdAt)}</td>
+                <td className="px-4 py-3 text-zinc-600 dark:text-zinc-300">{sourceLabels[ticket.source] ?? ticket.source}</td>
+                <td className="px-4 py-3 text-zinc-600 dark:text-zinc-300">{ticket.customer?.name ?? "—"}</td>
+                <td className="px-4 py-3 text-zinc-600 dark:text-zinc-300">{ticket.assignedTo?.name ?? "—"}</td>
+                <td className="px-4 py-3 text-zinc-600 dark:text-zinc-300">{formatDate(ticket.createdAt)}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
 
-      <div className="flex items-center justify-between text-sm text-zinc-500">
+      <div className="flex items-center justify-between text-sm text-zinc-500 dark:text-zinc-400">
         <span>
           {result.total} ticket{result.total === 1 ? "" : "s"} · page {result.page} of {result.pageCount}
         </span>
@@ -202,7 +208,7 @@ async function TicketList({ searchParams }: { searchParams: Search }) {
 }
 
 export default async function TicketsPage({ searchParams }: { searchParams: Promise<Search> }) {
-  await requirePermission("tickets.view");
+  const user = await requirePermission("tickets.view");
   const sp = await searchParams;
 
   return (
@@ -210,7 +216,7 @@ export default async function TicketsPage({ searchParams }: { searchParams: Prom
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold tracking-tight">Tickets</h2>
-          <p className="text-sm text-zinc-500">Customer and internal issue tracking</p>
+          <p className="text-sm text-zinc-500 dark:text-zinc-400">Customer and internal issue tracking</p>
         </div>
         <Link href="/tickets/new" className={cn(buttonVariants({ size: "sm" }))}>
           New ticket
@@ -218,7 +224,7 @@ export default async function TicketsPage({ searchParams }: { searchParams: Prom
       </div>
 
       <Suspense fallback={<WorkTableSkeleton />}>
-        <TicketList searchParams={sp} />
+        <TicketList searchParams={sp} scope={user} />
       </Suspense>
     </div>
   );

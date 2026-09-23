@@ -22,7 +22,7 @@ export const PATCH = createApiHandler(async (req: NextRequest, ctx: Params) => {
     throw new ValidationError("Invalid item data", z.treeifyError(parsed.error));
   }
 
-  const quote = await updateQuoteItem(id, parsed.data, { id: actor.id });
+  const quote = await updateQuoteItem(id, parsed.data, actor);
   return apiSuccess(quote, requestId);
 });
 
@@ -31,6 +31,6 @@ export const DELETE = createApiHandler(async (req: NextRequest, ctx: Params) => 
   const actor = await requirePermission("quotations.update");
   const { id } = await ctx.params;
 
-  const quote = await deleteQuoteItem(id, { id: actor.id });
+  const quote = await deleteQuoteItem(id, actor);
   return apiSuccess(quote, requestId);
 });

@@ -4,13 +4,13 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
 import { buttonVariants } from "@/components/ui/button";
+import {
+  inputClass,
+  labelClass,
+  selectClass,
+  textareaClass,
+} from "@/components/ui/form-controls";
 import { cn } from "@/lib/utils";
-
-export const inputClass =
-  "h-9 w-full rounded-md border border-zinc-200 bg-white px-3 text-sm focus:border-zinc-400 focus:outline-none";
-export const labelClass = "block text-xs font-medium text-zinc-600 mb-1";
-export const selectClass =
-  "h-9 w-full rounded-md border border-zinc-200 bg-white px-2 text-sm focus:border-zinc-400 focus:outline-none";
 
 type CustomerOption = {
   id: string;
@@ -204,7 +204,7 @@ export function OrderForm({
   return (
     <form onSubmit={onSubmit} className="space-y-6">
       {error ? (
-        <div className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
+        <div className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-300">
           {error}
         </div>
       ) : null}
@@ -319,7 +319,7 @@ export function OrderForm({
 
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <p className="text-sm font-medium text-zinc-900">Line items *</p>
+          <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">Line items *</p>
           <button
             type="button"
             onClick={() => setLines((prev) => [...prev, newLine()])}
@@ -332,7 +332,7 @@ export function OrderForm({
         {lines.map((line) => (
           <div
             key={line.key}
-            className="grid gap-2 rounded-md border border-zinc-200 bg-zinc-50 p-3 sm:grid-cols-12"
+            className="grid gap-2 rounded-md border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-700 dark:bg-zinc-800/60 sm:grid-cols-12"
           >
             <div className="sm:col-span-3">
               <label className={labelClass}>Product</label>
@@ -406,7 +406,7 @@ export function OrderForm({
                     prev.length === 1 ? [newLine()] : prev.filter((l) => l.key !== line.key),
                   )
                 }
-                className="h-9 w-full rounded-md border border-zinc-200 bg-white text-xs text-zinc-600 hover:bg-zinc-50"
+                className="h-9 w-full rounded-md border border-zinc-200 bg-white text-xs text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
               >
                 Remove
               </button>
@@ -415,19 +415,19 @@ export function OrderForm({
         ))}
 
         <div className="ml-auto max-w-xs space-y-1 text-sm">
-          <div className="flex justify-between text-zinc-600">
+          <div className="flex justify-between text-zinc-600 dark:text-zinc-300">
             <span>Subtotal</span>
             <span>{totals.subtotal.toFixed(2)}</span>
           </div>
-          <div className="flex justify-between text-zinc-600">
+          <div className="flex justify-between text-zinc-600 dark:text-zinc-300">
             <span>Discounts</span>
             <span>−{totals.discountTotal.toFixed(2)}</span>
           </div>
-          <div className="flex justify-between text-zinc-600">
+          <div className="flex justify-between text-zinc-600 dark:text-zinc-300">
             <span>Tax ({taxRate}%)</span>
             <span>{totals.taxTotal.toFixed(2)}</span>
           </div>
-          <div className="flex justify-between border-t border-zinc-200 pt-1 font-semibold text-zinc-900">
+          <div className="flex justify-between border-t border-zinc-200 pt-1 font-semibold text-zinc-900 dark:border-zinc-700 dark:text-zinc-100">
             <span>Total</span>
             <span>{totals.total.toFixed(2)}</span>
           </div>
@@ -444,7 +444,7 @@ export function OrderForm({
             name="notes"
             rows={3}
             defaultValue={defaultValues?.notes ?? ""}
-            className="w-full rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm focus:border-zinc-400 focus:outline-none"
+            className={textareaClass}
           />
         </div>
         <div>
@@ -456,7 +456,7 @@ export function OrderForm({
             name="internalNotes"
             rows={3}
             defaultValue={defaultValues?.internalNotes ?? ""}
-            className="w-full rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm focus:border-zinc-400 focus:outline-none"
+            className={textareaClass}
           />
         </div>
       </div>

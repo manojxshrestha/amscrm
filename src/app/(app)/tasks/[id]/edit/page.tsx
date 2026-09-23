@@ -12,12 +12,12 @@ export default async function EditTaskPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  await requirePermission("tasks.update");
+  const user = await requirePermission("tasks.update");
   const { id } = await params;
 
   let task;
   try {
-    task = await getTask(id);
+    task = await getTask(id, user);
   } catch {
     notFound();
   }
@@ -40,7 +40,7 @@ export default async function EditTaskPage({
     <div className="space-y-6">
       <div>
         <h2 className="text-lg font-semibold tracking-tight">Edit task</h2>
-        <p className="text-sm text-zinc-500">{task.title}</p>
+        <p className="text-sm text-zinc-500 dark:text-zinc-400">{task.title}</p>
       </div>
       <TaskForm
         mode="edit"

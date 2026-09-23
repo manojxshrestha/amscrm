@@ -13,16 +13,16 @@ type Params = { params: Promise<{ id: string }> };
 
 export const GET = createApiHandler(async (req: NextRequest, ctx: Params) => {
   const requestId = getRequestId(req);
-  await requirePermission("tickets.view");
+  const user = await requirePermission("tickets.view");
   const { id } = await ctx.params;
 
-  const ticket = await getTicket(id);
+  const ticket = await getTicket(id, user);
   return apiSuccess(ticket, requestId);
 });
 
 export const PATCH = createApiHandler(async (req: NextRequest, ctx: Params) => {
   const requestId = getRequestId(req);
-  await requirePermission("tickets.update");
+  const actor = await requirePermission("tickets.update");
   const { id } = await ctx.params;
 
   const body = await req.json();
@@ -31,15 +31,15 @@ export const PATCH = createApiHandler(async (req: NextRequest, ctx: Params) => {
     throw new ValidationError("Invalid ticket data", z.treeifyError(parsed.error));
   }
 
-  const ticket = await updateTicket(id, parsed.data);
+  const ticket = await updateTicket(id, parsed.data, actor);
   return apiSuccess(ticket, requestId);
 });
 
 export const DELETE = createApiHandler(async (req: NextRequest, ctx: Params) => {
   const requestId = getRequestId(req);
-  await requirePermission("tickets.delete");
+  const actor = await requirePermission("tickets.delete");
   const { id } = await ctx.params;
 
-  await deleteTicket(id);
+  await deleteTicket(id, actor);
   return apiSuccess({ ok: true }, requestId);
 });

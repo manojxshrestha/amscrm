@@ -11,6 +11,12 @@ const envSchema = z.object({
   AUTH_SECRET: z.string().min(16, "AUTH_SECRET must be at least 16 characters"),
   /// Shared secret for the website → CRM enquiry webhook (HMAC). Min 32 chars when set.
   WEBSITE_WEBHOOK_SECRET: z.string().min(32).optional(),
+  /// Bearer secret for internal job triggers (e.g. /api/jobs/reminders). Min 16 chars when set.
+  CRON_SECRET: z.string().min(16).optional(),
+  /// Meta app secret — verifies X-Hub-Signature-256 on Facebook/Instagram/WhatsApp webhooks.
+  META_APP_SECRET: z.string().min(1).optional(),
+  /// Shared verify token Meta sends on GET webhook subscription handshake.
+  META_WEBHOOK_VERIFY_TOKEN: z.string().min(8).optional(),
   /// Document storage backend: local (dev) or s3 (future). Storage root for local driver.
   FILE_STORAGE_DRIVER: z.enum(["local", "s3"]).default("local"),
   FILE_STORAGE_DIR: z.string().min(1).default("var/storage"),
@@ -24,6 +30,9 @@ const parsed = envSchema.safeParse({
   NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
   AUTH_SECRET: process.env.AUTH_SECRET ?? "dev-only-secret-change-in-production-0123456789abcdef",
   WEBSITE_WEBHOOK_SECRET: process.env.WEBSITE_WEBHOOK_SECRET || undefined,
+  CRON_SECRET: process.env.CRON_SECRET || undefined,
+  META_APP_SECRET: process.env.META_APP_SECRET || undefined,
+  META_WEBHOOK_VERIFY_TOKEN: process.env.META_WEBHOOK_VERIFY_TOKEN || undefined,
   FILE_STORAGE_DRIVER: process.env.FILE_STORAGE_DRIVER || undefined,
   FILE_STORAGE_DIR: process.env.FILE_STORAGE_DIR || undefined,
   FILE_MAX_BYTES: process.env.FILE_MAX_BYTES || undefined,

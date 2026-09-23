@@ -13,10 +13,10 @@ type Params = { params: Promise<{ id: string }> };
 
 export const GET = createApiHandler(async (req: NextRequest, ctx: Params) => {
   const requestId = getRequestId(req);
-  await requirePermission("orders.view");
+  const user = await requirePermission("orders.view");
   const { id } = await ctx.params;
 
-  const order = await getOrder(id);
+  const order = await getOrder(id, user);
   return apiSuccess(order, requestId);
 });
 
@@ -31,6 +31,6 @@ export const PATCH = createApiHandler(async (req: NextRequest, ctx: Params) => {
     throw new ValidationError("Invalid order data", z.treeifyError(parsed.error));
   }
 
-  const order = await updateOrder(id, parsed.data, { id: actor.id });
+  const order = await updateOrder(id, parsed.data, actor);
   return apiSuccess(order, requestId);
 });

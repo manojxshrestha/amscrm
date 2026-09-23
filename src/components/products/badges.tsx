@@ -18,10 +18,10 @@ export function ProductTypeBadge({ type }: { type: string }) {
 export function AvailabilityBadge({ value }: { value: string }) {
   const tone =
     value === "in_stock"
-      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+      ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-900"
       : value === "discontinued"
-        ? "bg-zinc-100 text-zinc-500 border-zinc-200"
-        : "bg-amber-50 text-amber-700 border-amber-200";
+        ? "bg-zinc-100 text-zinc-500 border-zinc-200 dark:bg-zinc-800 dark:text-zinc-400 dark:border-zinc-700"
+        : "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-900";
 
   return (
     <span
@@ -38,20 +38,20 @@ export function AvailabilityBadge({ value }: { value: string }) {
 export function ActiveBadge({ isActive, archived }: { isActive: boolean; archived?: boolean }) {
   if (archived) {
     return (
-      <span className="inline-flex items-center rounded-full border border-zinc-200 bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-600">
+      <span className="inline-flex items-center rounded-full border border-zinc-200 bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
         Archived
       </span>
     );
   }
   if (!isActive) {
     return (
-      <span className="inline-flex items-center rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-xs font-medium text-rose-700">
+      <span className="inline-flex items-center rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-xs font-medium text-rose-700 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-300">
         Inactive
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">
+    <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-300">
       Active
     </span>
   );

@@ -3,19 +3,28 @@ import { cn } from "@/lib/utils";
 import { QUOTE_STATUS_LABELS, isQuoteStatus } from "@/lib/quotations/constants";
 
 const STATUS_TONES: Record<string, string> = {
-  draft: "border-zinc-200 bg-zinc-100 text-zinc-700",
-  sent: "border-blue-200 bg-blue-50 text-blue-700",
-  viewed: "border-indigo-200 bg-indigo-50 text-indigo-700",
-  negotiation: "border-amber-200 bg-amber-50 text-amber-700",
-  accepted: "border-emerald-200 bg-emerald-50 text-emerald-700",
-  rejected: "border-rose-200 bg-rose-50 text-rose-700",
-  expired: "border-zinc-200 bg-zinc-100 text-zinc-500",
-  cancelled: "border-zinc-200 bg-zinc-100 text-zinc-500",
+  draft:
+    "border-zinc-200 bg-zinc-100 text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
+  sent: "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-900 dark:bg-blue-950 dark:text-blue-300",
+  viewed:
+    "border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-900 dark:bg-indigo-950 dark:text-indigo-300",
+  negotiation:
+    "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300",
+  accepted:
+    "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-300",
+  rejected:
+    "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-300",
+  expired:
+    "border-zinc-200 bg-zinc-100 text-zinc-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400",
+  cancelled:
+    "border-zinc-200 bg-zinc-100 text-zinc-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400",
 };
 
 export function QuoteStatusBadge({ status }: { status: string }) {
   const label = isQuoteStatus(status) ? QUOTE_STATUS_LABELS[status] : status;
-  const tone = STATUS_TONES[status] ?? "border-zinc-200 bg-zinc-100 text-zinc-700";
+  const tone =
+    STATUS_TONES[status] ??
+    "border-zinc-200 bg-zinc-100 text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300";
   return (
     <span
       className={cn(

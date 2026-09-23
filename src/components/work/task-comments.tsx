@@ -65,7 +65,7 @@ export function TaskComments({
   return (
     <div className="mt-3 space-y-4">
       {error ? (
-        <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{error}</div>
+        <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">{error}</div>
       ) : null}
 
       <form onSubmit={addComment} className="space-y-2">
@@ -74,7 +74,7 @@ export function TaskComments({
           onChange={(e) => setBody(e.target.value)}
           rows={3}
           placeholder="Add a comment…"
-          className="w-full rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm focus:border-zinc-400 focus:outline-none"
+          className="w-full rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm focus:border-zinc-400 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
         />
         <button
           type="submit"
@@ -90,9 +90,9 @@ export function TaskComments({
       ) : (
         <ul className="space-y-3">
           {comments.map((c) => (
-            <li key={c.id} className="rounded-md border border-zinc-100 bg-zinc-50 px-3 py-2">
+            <li key={c.id} className="rounded-md border border-zinc-100 bg-zinc-50 px-3 py-2 dark:border-zinc-800 dark:bg-zinc-800/60">
               <div className="flex items-center justify-between text-xs text-zinc-500">
-                <span className="font-medium text-zinc-700">{c.userName}</span>
+                <span className="font-medium text-zinc-700 dark:text-zinc-300">{c.userName}</span>
                 <span>{new Date(c.createdAt).toLocaleString("en-GB")}</span>
               </div>
               <p className="mt-1 whitespace-pre-wrap text-sm text-zinc-800">{c.body}</p>

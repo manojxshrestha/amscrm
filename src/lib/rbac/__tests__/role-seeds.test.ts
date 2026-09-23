@@ -29,7 +29,7 @@ describe("role seeds", () => {
   it("read_only role cannot write or manage anything", () => {
     const readOnly = principalFor("read_only");
     const writes = PERMISSION_CODES.filter(
-      (c) => !c.endsWith(".view") && c !== "reports.export",
+      (c) => !c.endsWith(".view") && !c.endsWith(".view.all") && c !== "reports.export",
     );
     for (const code of writes) {
       expect(hasPermission(readOnly, code), code).toBe(false);
@@ -79,5 +79,27 @@ describe("role seeds", () => {
     expect(hasPermission(ops, "customers.create")).toBe(false);
     expect(hasPermission(ops, "leads.create")).toBe(false);
     expect(hasPermission(ops, "orders.status.update")).toBe(true);
+  });
+
+  it("sales_staff is scoped; sales_manager can view all sales records", () => {
+    const staff = principalFor("sales_staff");
+    const manager = principalFor("sales_manager");
+    for (const domain of ["leads", "customers", "quotations", "orders", "tasks", "tickets"]) {
+      expect(hasPermission(staff, `${domain}.view.all`), domain).toBe(false);
+      expect(hasPermission(manager, `${domain}.view.all`), domain).toBe(true);
+    }
+  });
+
+  it("employee sees only assigned/created tasks", () => {
+    const employee = principalFor("employee");
+    expect(hasPermission(employee, "tasks.view")).toBe(true);
+    expect(hasPermission(employee, "tasks.view.all")).toBe(false);
+  });
+
+  it("read_only can view all scoped record types", () => {
+    const readOnly = principalFor("read_only");
+    for (const domain of ["leads", "customers", "quotations", "orders", "tasks", "tickets"]) {
+      expect(hasPermission(readOnly, `${domain}.view.all`), domain).toBe(true);
+    }
   });
 });

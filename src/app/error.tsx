@@ -16,9 +16,9 @@ export default function ErrorPage({
 
   return (
     <div className="flex min-h-[50vh] items-center justify-center p-6">
-      <div className="w-full max-w-md rounded-lg border border-zinc-200 bg-white p-6 shadow-sm">
-        <h1 className="text-lg font-semibold text-zinc-900">Something went wrong</h1>
-        <p className="mt-2 text-sm text-zinc-500">
+      <div className="w-full max-w-md rounded-lg border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+        <h1 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">Something went wrong</h1>
+        <p className="mt-2 text-sm text-zinc-500 dark:text-zinc-400">
           An unexpected error occurred. Try again, or contact support if it persists.
         </p>
         {error.digest ? (

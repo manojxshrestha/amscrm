@@ -5,9 +5,7 @@ import { useState } from "react";
 
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-
-const inputClass =
-  "h-9 w-full rounded-md border border-zinc-200 bg-white px-3 text-sm focus:border-zinc-400 focus:outline-none";
+import { inputClass } from "@/components/ui/form-controls";
 
 type Department = { id: string; name: string };
 
@@ -59,30 +57,30 @@ export function StaffForm({ departments }: { departments: Department[] }) {
   return (
     <form onSubmit={onSubmit} className="max-w-2xl space-y-4">
       {error ? (
-        <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+        <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
           {error}
         </div>
       ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="block space-y-1 text-sm">
-          <span className="font-medium text-zinc-700">User ID *</span>
+          <span className="font-medium text-zinc-700 dark:text-zinc-300">User ID *</span>
           <input name="userId" required className={inputClass} placeholder="System user id" />
         </label>
         <label className="block space-y-1 text-sm">
-          <span className="font-medium text-zinc-700">Employee #</span>
+          <span className="font-medium text-zinc-700 dark:text-zinc-300">Employee #</span>
           <input name="employeeNumber" className={inputClass} placeholder="EMP-001" />
         </label>
         <label className="block space-y-1 text-sm">
-          <span className="font-medium text-zinc-700">First name *</span>
+          <span className="font-medium text-zinc-700 dark:text-zinc-300">First name *</span>
           <input name="firstName" required className={inputClass} />
         </label>
         <label className="block space-y-1 text-sm">
-          <span className="font-medium text-zinc-700">Last name</span>
+          <span className="font-medium text-zinc-700 dark:text-zinc-300">Last name</span>
           <input name="lastName" className={inputClass} />
         </label>
         <label className="block space-y-1 text-sm">
-          <span className="font-medium text-zinc-700">Department</span>
+          <span className="font-medium text-zinc-700 dark:text-zinc-300">Department</span>
           <select name="departmentId" className={inputClass} defaultValue="">
             <option value="">None</option>
             {departments.map((d) => (
@@ -93,11 +91,11 @@ export function StaffForm({ departments }: { departments: Department[] }) {
           </select>
         </label>
         <label className="block space-y-1 text-sm">
-          <span className="font-medium text-zinc-700">Position</span>
+          <span className="font-medium text-zinc-700 dark:text-zinc-300">Position</span>
           <input name="position" className={inputClass} />
         </label>
         <label className="block space-y-1 text-sm">
-          <span className="font-medium text-zinc-700">Status</span>
+          <span className="font-medium text-zinc-700 dark:text-zinc-300">Status</span>
           <select name="employmentStatus" className={inputClass} defaultValue="active">
             <option value="active">Active</option>
             <option value="inactive">Inactive</option>
@@ -106,21 +104,21 @@ export function StaffForm({ departments }: { departments: Department[] }) {
           </select>
         </label>
         <label className="block space-y-1 text-sm">
-          <span className="font-medium text-zinc-700">Joining date</span>
+          <span className="font-medium text-zinc-700 dark:text-zinc-300">Joining date</span>
           <input name="joiningDate" type="date" className={inputClass} />
         </label>
         <label className="block space-y-1 text-sm">
-          <span className="font-medium text-zinc-700">Phone</span>
+          <span className="font-medium text-zinc-700 dark:text-zinc-300">Phone</span>
           <input name="phone" className={inputClass} />
         </label>
         <label className="block space-y-1 text-sm">
-          <span className="font-medium text-zinc-700">Emergency contact</span>
+          <span className="font-medium text-zinc-700 dark:text-zinc-300">Emergency contact</span>
           <input name="emergencyContact" className={inputClass} />
         </label>
       </div>
 
       <label className="block space-y-1 text-sm">
-        <span className="font-medium text-zinc-700">Notes</span>
+        <span className="font-medium text-zinc-700 dark:text-zinc-300">Notes</span>
         <textarea name="notes" rows={3} className={cn(inputClass, "h-auto py-2")} />
       </label>
 

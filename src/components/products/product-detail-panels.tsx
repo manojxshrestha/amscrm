@@ -49,7 +49,7 @@ function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="flex items-start justify-between gap-4 py-2 text-sm">
       <dt className="text-zinc-500">{label}</dt>
-      <dd className="text-right font-medium text-zinc-900">{value}</dd>
+      <dd className="text-right font-medium text-zinc-900 dark:text-zinc-100">{value}</dd>
     </div>
   );
 }
@@ -63,9 +63,9 @@ export function ProductOverviewPanel({ product }: { product: ProductDetail }) {
       : "—";
 
   return (
-    <div className="rounded-lg border border-zinc-200 bg-white p-4">
+    <div className="rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
       <div className="mb-3 flex items-center justify-between">
-        <h3 className="text-sm font-semibold text-zinc-900">Overview</h3>
+        <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Overview</h3>
         <div className="flex gap-2">
           <ActiveBadge isActive={product.isActive} archived={!!product.archivedAt} />
           <AvailabilityBadge value={product.availability} />
@@ -84,13 +84,13 @@ export function ProductOverviewPanel({ product }: { product: ProductDetail }) {
       {product.description ? (
         <div className="mt-4 border-t border-zinc-100 pt-3">
           <p className="text-xs font-medium text-zinc-500">Description</p>
-          <p className="mt-1 whitespace-pre-wrap text-sm text-zinc-700">{product.description}</p>
+          <p className="mt-1 whitespace-pre-wrap text-sm text-zinc-700 dark:text-zinc-300">{product.description}</p>
         </div>
       ) : null}
       {product.notes ? (
         <div className="mt-4 border-t border-zinc-100 pt-3">
           <p className="text-xs font-medium text-zinc-500">Internal notes</p>
-          <p className="mt-1 whitespace-pre-wrap text-sm text-zinc-700">{product.notes}</p>
+          <p className="mt-1 whitespace-pre-wrap text-sm text-zinc-700 dark:text-zinc-300">{product.notes}</p>
         </div>
       ) : null}
     </div>
@@ -106,8 +106,8 @@ export function ProductSpecsPanel({ specs }: { specs: ProductDetail["specificati
   }
 
   return (
-    <div className="rounded-lg border border-zinc-200 bg-white p-4">
-      <h3 className="mb-3 text-sm font-semibold text-zinc-900">Specifications</h3>
+    <div className="rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+      <h3 className="mb-3 text-sm font-semibold text-zinc-900 dark:text-zinc-100">Specifications</h3>
       {specs.length === 0 ? (
         <p className="text-sm text-zinc-500">
           No specifications yet. Flexible key/value specs can be added without schema changes.
@@ -121,7 +121,7 @@ export function ProductSpecsPanel({ specs }: { specs: ProductDetail["specificati
                 {items.map((s) => (
                   <div key={s.id} className="flex items-start justify-between gap-4 py-2 text-sm">
                     <dt className="text-zinc-500">{s.label}</dt>
-                    <dd className="text-right font-medium text-zinc-900">{s.value ?? "—"}</dd>
+                    <dd className="text-right font-medium text-zinc-900 dark:text-zinc-100">{s.value ?? "—"}</dd>
                   </div>
                 ))}
               </dl>
@@ -135,8 +135,8 @@ export function ProductSpecsPanel({ specs }: { specs: ProductDetail["specificati
 
 export function ProductFilesPanel({ files }: { files: ProductDetail["files"] }) {
   return (
-    <div className="rounded-lg border border-zinc-200 bg-white p-4">
-      <h3 className="mb-3 text-sm font-semibold text-zinc-900">Files</h3>
+    <div className="rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+      <h3 className="mb-3 text-sm font-semibold text-zinc-900 dark:text-zinc-100">Files</h3>
       {files.length === 0 ? (
         <p className="text-sm text-zinc-500">No images or documents linked yet.</p>
       ) : (
@@ -144,7 +144,7 @@ export function ProductFilesPanel({ files }: { files: ProductDetail["files"] }) 
           {files.map((f) => (
             <li key={f.id} className="flex items-center justify-between gap-3 py-2 text-sm">
               <div className="min-w-0">
-                <p className="truncate font-medium text-zinc-900">{f.fileName}</p>
+                <p className="truncate font-medium text-zinc-900 dark:text-zinc-100">{f.fileName}</p>
                 <p className="text-xs text-zinc-500">
                   {f.mimeType ?? "unknown type"}
                   {f.sizeBytes ? ` · ${(f.sizeBytes / 1024).toFixed(1)} KB` : ""}
@@ -175,13 +175,13 @@ export function ProductCustomAttributesPanel({ value }: { value: unknown }) {
   if (entries.length === 0) return null;
 
   return (
-    <div className="rounded-lg border border-zinc-200 bg-white p-4">
-      <h3 className="mb-3 text-sm font-semibold text-zinc-900">Custom packaging attributes</h3>
+    <div className="rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+      <h3 className="mb-3 text-sm font-semibold text-zinc-900 dark:text-zinc-100">Custom packaging attributes</h3>
       <dl className="divide-y divide-zinc-100">
         {entries.map(([k, v]) => (
           <div key={k} className="flex items-start justify-between gap-4 py-2 text-sm">
             <dt className="text-zinc-500">{k}</dt>
-            <dd className="text-right font-medium text-zinc-900">
+            <dd className="text-right font-medium text-zinc-900 dark:text-zinc-100">
               {typeof v === "string" || typeof v === "number" || typeof v === "boolean"
                 ? String(v)
                 : JSON.stringify(v)}

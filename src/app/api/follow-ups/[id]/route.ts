@@ -21,6 +21,6 @@ export const PATCH = createApiHandler<Ctx>(async (req: NextRequest, ctx) => {
     throw new ValidationError("Invalid follow-up", z.treeifyError(parsed.error));
   }
 
-  const followUp = await updateFollowUp(id, parsed.data, { id: actor.id });
+  const followUp = await updateFollowUp(id, parsed.data, actor);
   return apiSuccess(followUp, requestId);
 });

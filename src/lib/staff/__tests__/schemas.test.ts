@@ -11,6 +11,7 @@ import {
   listAttendanceQuerySchema,
   listLeaveQuerySchema,
   listStaffQuerySchema,
+  selfAttendanceActionSchema,
   updateStaffSchema,
 } from "@/lib/staff/schemas";
 
@@ -59,6 +60,14 @@ describe("staff schemas", () => {
       correctAttendanceSchema.safeParse({ status: "corrected", reason: "Clock forgot" })
         .success,
     ).toBe(true);
+  });
+
+  it("selfAttendanceAction accepts empty body and optional notes", () => {
+    expect(selfAttendanceActionSchema.safeParse({}).success).toBe(true);
+    expect(selfAttendanceActionSchema.safeParse({ notes: "Traffic" }).success).toBe(true);
+    expect(
+      selfAttendanceActionSchema.safeParse({ notes: "x".repeat(501) }).success,
+    ).toBe(false);
   });
 
   it("createLeaveRequest requires end on or after start", () => {

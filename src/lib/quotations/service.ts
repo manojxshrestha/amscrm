@@ -21,8 +21,9 @@ import type {
 } from "@/lib/quotations/schemas";
 import { notify } from "@/lib/notifications/service";
 import { recordAudit } from "@/lib/audit/service";
+import { applyScope, type ScopeActor } from "@/lib/rbac/scope";
 
-export type QuoteActor = {
+export type QuoteActor = ScopeActor & {
   id: string;
 };
 
@@ -158,8 +159,11 @@ async function nextQuoteNumber(): Promise<string> {
 
 /* ---------- queries ---------- */
 
-export async function listQuotes(query: ListQuotesQuery): Promise<Paged<QuoteListItem>> {
-  const where: Prisma.QuoteWhereInput = {
+export async function listQuotes(
+  query: ListQuotesQuery,
+  scope?: ScopeActor,
+): Promise<Paged<QuoteListItem>> {
+  const baseWhere: Prisma.QuoteWhereInput = {
     deletedAt: null,
     ...(query.includeArchived ? {} : { archivedAt: null }),
     ...(query.status ? { status: query.status } : {}),
@@ -180,6 +184,7 @@ export async function listQuotes(query: ListQuotesQuery): Promise<Paged<QuoteLis
         }
       : {}),
   };
+  const where = applyScope(baseWhere, scope, "quotations");
 
   const [total, items] = await Promise.all([
     prisma.quote.count({ where }),
@@ -201,9 +206,9 @@ export async function listQuotes(query: ListQuotesQuery): Promise<Paged<QuoteLis
   };
 }
 
-export async function getQuote(id: string): Promise<QuoteDetail> {
+export async function getQuote(id: string, scope?: ScopeActor): Promise<QuoteDetail> {
   const quote = await prisma.quote.findFirst({
-    where: { id, deletedAt: null },
+    where: applyScope({ id, deletedAt: null }, scope, "quotations"),
     include: quoteDetailInclude,
   });
   if (!quote) {
@@ -352,7 +357,7 @@ export async function createQuote(input: CreateQuoteInput, actor: QuoteActor) {
   });
 
   await createItems(quote.id, input.items);
-  return getQuote(quote.id);
+  return getQuote(quote.id, actor);
 }
 
 function assertNotFinal(quote: QuoteDetail, action: string): void {
@@ -368,7 +373,7 @@ export async function updateQuote(
   input: UpdateQuoteInput,
   actor: QuoteActor,
 ) {
-  const quote = await getQuote(id);
+  const quote = await getQuote(id, actor);
   assertNotFinal(quote, "update");
 
   if (input.customerId || input.contactId) {
@@ -430,7 +435,7 @@ export async function updateQuote(
     await recalculateQuoteTotals(id);
   }
 
-  return getQuote(id);
+  return getQuote(id, actor);
 }
 
 /* ---------- status workflow ---------- */
@@ -440,7 +445,7 @@ export async function changeQuoteStatus(
   input: ChangeQuoteStatusInput,
   actor: QuoteActor,
 ) {
-  const quote = await getQuote(id);
+  const quote = await getQuote(id, actor);
 
   if (input.status === quote.status) {
     return quote;
@@ -569,11 +574,11 @@ export async function changeQuoteStatus(
     after: { status: input.status, reason: input.reason ?? null },
   });
 
-  return getQuote(id);
+  return getQuote(id, actor);
 }
 
 export async function assignQuote(id: string, input: AssignQuoteInput, actor: QuoteActor) {
-  const quote = await getQuote(id);
+  const quote = await getQuote(id, actor);
 
   if (input.assignedToId) {
     const assignee = await prisma.user.findFirst({
@@ -603,13 +608,13 @@ export async function assignQuote(id: string, input: AssignQuoteInput, actor: Qu
     },
   });
 
-  return getQuote(id);
+  return getQuote(id, actor);
 }
 
 /* ---------- line items on existing quote ---------- */
 
 export async function addQuoteItem(quoteId: string, input: AddQuoteItemInput, actor: QuoteActor) {
-  const quote = await getQuote(quoteId);
+  const quote = await getQuote(quoteId, actor);
   assertNotFinal(quote, "add items to");
   await assertProductsExist(input.productId ? [input.productId] : []);
 
@@ -645,7 +650,7 @@ export async function addQuoteItem(quoteId: string, input: AddQuoteItemInput, ac
     },
   });
 
-  return getQuote(quoteId);
+  return getQuote(quoteId, actor);
 }
 
 export async function updateQuoteItem(
@@ -660,6 +665,7 @@ export async function updateQuoteItem(
   if (!item) {
     throw new NotFoundError("Quote item not found");
   }
+  await getQuote(item.quoteId, actor);
   assertNotFinal(item.quote, "update items on");
 
   const quantity = input.quantity ?? item.quantity;
@@ -719,6 +725,7 @@ export async function deleteQuoteItem(itemId: string, actor: QuoteActor) {
   if (!item) {
     throw new NotFoundError("Quote item not found");
   }
+  await getQuote(item.quoteId, actor);
   assertNotFinal(item.quote, "delete items from");
 
   await prisma.quoteItem.delete({ where: { id: itemId } });
@@ -743,7 +750,7 @@ export async function deleteQuoteItem(itemId: string, actor: QuoteActor) {
 /* ---------- revisions ---------- */
 
 export async function createRevision(quoteId: string, input: CreateRevisionInput, actor: QuoteActor) {
-  const quote = await getQuote(quoteId);
+  const quote = await getQuote(quoteId, actor);
 
   const snapshot = {
     quoteNumber: quote.quoteNumber,
@@ -802,11 +809,11 @@ export async function createRevision(quoteId: string, input: CreateRevisionInput
     });
   });
 
-  return getQuote(quoteId);
+  return getQuote(quoteId, actor);
 }
 
-export async function listRevisions(quoteId: string) {
-  await getQuote(quoteId);
+export async function listRevisions(quoteId: string, scope?: ScopeActor) {
+  await getQuote(quoteId, scope);
   return prisma.quoteRevision.findMany({
     where: { quoteId },
     orderBy: { version: "desc" },
@@ -816,35 +823,33 @@ export async function listRevisions(quoteId: string) {
 
 /* ---------- archive (soft) ---------- */
 
-export async function archiveQuote(id: string, archived: boolean) {
-  await getQuote(id);
+export async function archiveQuote(id: string, archived: boolean, scope?: ScopeActor) {
+  await getQuote(id, scope);
   await prisma.quote.update({
     where: { id },
     data: { archivedAt: archived ? new Date() : null },
   });
-  return getQuote(id);
+  return getQuote(id, scope);
 }
 
 /* ---------- dashboard helpers ---------- */
 
-export async function countOpenQuotes(): Promise<number> {
-  return prisma.quote.count({
-    where: {
-      deletedAt: null,
-      archivedAt: null,
-      status: { in: OPEN_QUOTE_STATUSES },
-    },
-  });
+export async function countOpenQuotes(scope?: ScopeActor): Promise<number> {
+  const baseWhere: Prisma.QuoteWhereInput = {
+    deletedAt: null,
+    archivedAt: null,
+    status: { in: OPEN_QUOTE_STATUSES },
+  };
+  return prisma.quote.count({ where: applyScope(baseWhere, scope, "quotations") });
 }
 
-export async function countQuotesAwaitingResponse(): Promise<number> {
-  return prisma.quote.count({
-    where: {
-      deletedAt: null,
-      archivedAt: null,
-      status: { in: ["sent", "viewed", "negotiation"] },
-    },
-  });
+export async function countQuotesAwaitingResponse(scope?: ScopeActor): Promise<number> {
+  const baseWhere: Prisma.QuoteWhereInput = {
+    deletedAt: null,
+    archivedAt: null,
+    status: { in: ["sent", "viewed", "negotiation"] },
+  };
+  return prisma.quote.count({ where: applyScope(baseWhere, scope, "quotations") });
 }
 
 export { isFinalQuoteStatus };

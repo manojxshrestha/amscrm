@@ -6,14 +6,16 @@ function optionalText(max: number) {
     .string()
     .max(max)
     .optional()
-    .transform((v) => (v === "" || v === undefined ? undefined : v));
+    .transform((v) => (v === "" || v === undefined ? undefined : v))
+    .optional();
 }
 
 function optionalId() {
   return z
     .string()
     .optional()
-    .transform((v) => (v === "" || v === undefined ? undefined : v));
+    .transform((v) => (v === "" || v === undefined ? undefined : v))
+    .optional();
 }
 
 export const listTicketsQuery = z.object({
@@ -54,7 +56,8 @@ export const updateTicket = z.object({
     .string()
     .nullable()
     .optional()
-    .transform((v) => (v === "" ? null : v)),
+    .transform((v) => (v === "" ? null : v))
+    .optional(),
   internalNotes: optionalText(5000),
 });
 export type UpdateTicketInput = z.infer<typeof updateTicket>;

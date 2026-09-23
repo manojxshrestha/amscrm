@@ -47,8 +47,8 @@ export default async function AuditPage({
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="text-lg font-semibold text-zinc-900">Audit logs</h2>
-        <p className="text-sm text-zinc-500">
+        <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">Audit logs</h2>
+        <p className="text-sm text-zinc-500 dark:text-zinc-400 dark:text-zinc-400">
           Immutable record of security-relevant actions · {result.total} entries
         </p>
       </div>
@@ -58,12 +58,12 @@ export default async function AuditPage({
           name="q"
           defaultValue={q ?? ""}
           placeholder="Search action, email, entity…"
-          className="h-9 w-64 rounded-md border border-zinc-200 bg-white px-3 text-sm"
+          className="h-9 w-64 rounded-md border border-zinc-200 bg-white px-3 text-sm dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
         />
         <select
           name="action"
           defaultValue={action ?? ""}
-          className="h-9 rounded-md border border-zinc-200 bg-white px-2 text-sm"
+          className="h-9 rounded-md border border-zinc-200 bg-white px-2 text-sm dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
         >
           {ACTION_FILTERS.map((a) => (
             <option key={a} value={a}>
@@ -73,12 +73,12 @@ export default async function AuditPage({
         </select>
         <button
           type="submit"
-          className="h-9 rounded-md bg-zinc-900 px-3 text-sm font-medium text-white"
+          className="h-9 rounded-md bg-zinc-900 px-3 text-sm font-medium text-white dark:bg-zinc-100 dark:text-zinc-900"
         >
           Filter
         </button>
         {(action || q) ? (
-          <a href="/audit" className="h-9 rounded-md border border-zinc-200 px-3 py-2 text-sm text-zinc-600">
+          <a href="/audit" className="h-9 rounded-md border border-zinc-200 px-3 py-2 text-sm text-zinc-600 dark:text-zinc-300 dark:border-zinc-700 dark:text-zinc-300">
             Clear
           </a>
         ) : null}
@@ -86,14 +86,14 @@ export default async function AuditPage({
 
       {result.items.length === 0 ? (
         <Card>
-          <CardContent className="py-10 text-center text-sm text-zinc-500">
+          <CardContent className="py-10 text-center text-sm text-zinc-500 dark:text-zinc-400">
             No audit entries match these filters.
           </CardContent>
         </Card>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-zinc-200 bg-white">
+        <div className="overflow-x-auto rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-zinc-200 bg-zinc-50 text-xs uppercase text-zinc-500">
+            <thead className="border-b border-zinc-200 bg-zinc-50 text-xs uppercase text-zinc-500 dark:text-zinc-400 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400">
               <tr>
                 <th className="px-4 py-2">When</th>
                 <th className="px-4 py-2">Action</th>
@@ -104,8 +104,8 @@ export default async function AuditPage({
             </thead>
             <tbody>
               {result.items.map((row) => (
-                <tr key={row.id} className="border-b border-zinc-100 last:border-0">
-                  <td className="whitespace-nowrap px-4 py-2 text-zinc-600">
+                <tr key={row.id} className="border-b border-zinc-100 last:border-0 dark:border-zinc-800">
+                  <td className="whitespace-nowrap px-4 py-2 text-zinc-600 dark:text-zinc-300">
                     {row.createdAt.toLocaleString()}
                   </td>
                   <td className="px-4 py-2">
@@ -113,10 +113,10 @@ export default async function AuditPage({
                       {AUDIT_ACTION_LABELS[row.action as keyof typeof AUDIT_ACTION_LABELS] ?? row.action}
                     </Badge>
                   </td>
-                  <td className="px-4 py-2 text-zinc-700">
+                  <td className="px-4 py-2 text-zinc-700 dark:text-zinc-300">
                     {row.user?.name ?? row.email ?? row.userId ?? "—"}
                   </td>
-                  <td className="px-4 py-2 text-zinc-600">
+                  <td className="px-4 py-2 text-zinc-600 dark:text-zinc-300">
                     {row.entityType ? (
                       <>
                         {row.entityType}
@@ -126,7 +126,7 @@ export default async function AuditPage({
                       "—"
                     )}
                   </td>
-                  <td className="px-4 py-2 font-mono text-xs text-zinc-500">{row.ip ?? "—"}</td>
+                  <td className="px-4 py-2 font-mono text-xs text-zinc-500 dark:text-zinc-400">{row.ip ?? "—"}</td>
                 </tr>
               ))}
             </tbody>
@@ -136,17 +136,17 @@ export default async function AuditPage({
 
       {totalPages > 1 ? (
         <div className="flex items-center justify-between text-sm">
-          <span className="text-zinc-500">
+          <span className="text-zinc-500 dark:text-zinc-400 dark:text-zinc-400">
             Page {result.page} of {totalPages}
           </span>
           <div className="flex gap-2">
             {result.page > 1 ? (
-              <a className="rounded-md border border-zinc-200 px-3 py-1.5" href={href({ page: result.page - 1 })}>
+              <a className="rounded-md border border-zinc-200 px-3 py-1.5 dark:border-zinc-700 dark:text-zinc-300" href={href({ page: result.page - 1 })}>
                 Previous
               </a>
             ) : null}
             {result.page < totalPages ? (
-              <a className="rounded-md border border-zinc-200 px-3 py-1.5" href={href({ page: result.page + 1 })}>
+              <a className="rounded-md border border-zinc-200 px-3 py-1.5 dark:border-zinc-700 dark:text-zinc-300" href={href({ page: result.page + 1 })}>
                 Next
               </a>
             ) : null}

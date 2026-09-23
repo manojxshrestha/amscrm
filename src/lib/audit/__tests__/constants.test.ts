@@ -33,6 +33,9 @@ describe("audit constants", () => {
       "leave.approved",
       "leave.rejected",
       "permission.changed",
+      "user.created",
+      "user.deactivated",
+      "role.created",
       "webhook.rejected",
     ];
     for (const a of required) {

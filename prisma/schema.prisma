@@ -326,6 +326,7 @@ model Customer {
   orders     Order[]
   tasks      Task[]
   tickets    Ticket[]
+  conversations Conversation[]
 
   @@index([status])
   @@index([assignedToId])
@@ -749,6 +750,7 @@ model Lead {
   quotes     Quote[]
   tasks      Task[]
   tickets    Ticket[]
+  conversations Conversation[]
 
   @@index([status])
   @@index([assignedToId])
@@ -756,6 +758,65 @@ model Lead {
   @@index([createdAt])
   @@index([deletedAt])
   @@map("leads")
+}
+
+/// Inbound social/messaging thread (Facebook Messenger, WhatsApp, Instagram DM).
+model Conversation {
+  id            String   @id @default(cuid())
+  /// facebook | whatsapp | instagram
+  channel       String
+  /// Platform thread id: PSID, WhatsApp phone (E.164), or IG thread id
+  channelThreadId String
+  /// Phone when known (WhatsApp always; FB/IG only if provided later)
+  contactIdentifier String?
+  contactName   String?
+  contactAvatarUrl String?
+  /// open | closed | archived
+  status        String   @default("open")
+  unreadCount   Int      @default(0)
+  lastMessageAt DateTime?
+  lastMessagePreview String?
+  leadId        String?
+  customerId    String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  lead     Lead?     @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  customer Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  messages SocialMessage[]
+
+  @@unique([channel, channelThreadId])
+  @@index([lastMessageAt])
+  @@index([status])
+  @@index([leadId])
+  @@index([customerId])
+  @@map("conversations")
+}
+
+/// Single message within a social conversation. Inbound-only for now (outbound replies later).
+model SocialMessage {
+  id              String   @id @default(cuid())
+  conversationId  String
+  /// Platform message id for idempotency (mid / wamid / IG id)
+  channelMessageId String?
+  /// inbound | outbound (outbound reserved for future reply-from-CRM)
+  direction       String   @default("inbound")
+  /// customer | staff | system
+  senderType      String   @default("customer")
+  senderName      String?
+  body            String
+  /// text | image | file | other
+  contentType     String   @default("text")
+  /// Raw platform payload fragment (audit/debug; access-controlled)
+  payload         Json?
+  sentAt          DateTime?
+  createdAt       DateTime @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, channelMessageId])
+  @@index([conversationId, createdAt])
+  @@map("social_messages")
 }
 
 model LeadActivity {

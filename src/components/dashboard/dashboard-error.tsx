@@ -20,7 +20,7 @@ export function DashboardError({ error, reset }: { error: Error; reset: () => vo
       </CardHeader>
       <CardContent className="space-y-3">
         {error.message ? (
-          <p className="font-mono text-xs text-zinc-500">{error.message}</p>
+          <p className="font-mono text-xs text-zinc-500 dark:text-zinc-400">{error.message}</p>
         ) : null}
         <Button onClick={reset} variant="outline" size="sm">
           Retry

@@ -21,6 +21,6 @@ export const POST = createApiHandler<Ctx>(async (req: NextRequest, ctx) => {
     throw new ValidationError("Invalid status payload", z.treeifyError(parsed.error));
   }
 
-  const lead = await changeLeadStatus(id, parsed.data, { id: actor.id });
+  const lead = await changeLeadStatus(id, parsed.data, actor);
   return apiSuccess(lead, requestId);
 });

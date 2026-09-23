@@ -75,12 +75,12 @@ async function ProductsList({ searchParams }: { searchParams: Search }) {
           name="q"
           defaultValue={query.q ?? ""}
           placeholder="Search products…"
-          className="h-9 w-56 rounded-md border border-zinc-200 bg-white px-3 text-sm focus:border-zinc-400 focus:outline-none"
+          className="h-9 w-56 rounded-md border border-zinc-200 bg-white px-3 text-sm focus:border-zinc-400 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
         />
         <select
           name="productType"
           defaultValue={query.productType ?? ""}
-          className="h-9 rounded-md border border-zinc-200 bg-white px-2 text-sm"
+          className="h-9 rounded-md border border-zinc-200 bg-white px-2 text-sm dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
         >
           <option value="">All types</option>
           {PRODUCT_TYPES.map((t) => (
@@ -92,7 +92,7 @@ async function ProductsList({ searchParams }: { searchParams: Search }) {
         <select
           name="categoryId"
           defaultValue={query.categoryId ?? ""}
-          className="h-9 rounded-md border border-zinc-200 bg-white px-2 text-sm"
+          className="h-9 rounded-md border border-zinc-200 bg-white px-2 text-sm dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
         >
           <option value="">All categories</option>
           {categories.map((c) => (
@@ -104,7 +104,7 @@ async function ProductsList({ searchParams }: { searchParams: Search }) {
         <select
           name="availability"
           defaultValue={query.availability ?? ""}
-          className="h-9 rounded-md border border-zinc-200 bg-white px-2 text-sm"
+          className="h-9 rounded-md border border-zinc-200 bg-white px-2 text-sm dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
         >
           <option value="">All availability</option>
           {PRODUCT_AVAILABILITY.map((a) => (
@@ -116,7 +116,7 @@ async function ProductsList({ searchParams }: { searchParams: Search }) {
         <select
           name="status"
           defaultValue={query.status}
-          className="h-9 rounded-md border border-zinc-200 bg-white px-2 text-sm"
+          className="h-9 rounded-md border border-zinc-200 bg-white px-2 text-sm dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
         >
           <option value="active">Active</option>
           <option value="archived">Archived</option>
@@ -124,15 +124,15 @@ async function ProductsList({ searchParams }: { searchParams: Search }) {
         </select>
         <button
           type="submit"
-          className="h-9 rounded-md bg-zinc-900 px-3 text-sm font-medium text-white hover:bg-zinc-800"
+          className="h-9 rounded-md bg-zinc-900 px-3 text-sm font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-200"
         >
           Filter
         </button>
       </form>
 
-      <div className="overflow-x-auto rounded-lg border border-zinc-200 bg-white">
+      <div className="overflow-x-auto rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-zinc-200 bg-zinc-50 text-xs uppercase tracking-wide text-zinc-500">
+          <thead className="border-b border-zinc-200 bg-zinc-50 text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-400">
             <tr>
               <th className="px-4 py-3 font-medium">SKU</th>
               <th className="px-4 py-3 font-medium">Name</th>
@@ -144,27 +144,27 @@ async function ProductsList({ searchParams }: { searchParams: Search }) {
               <th className="px-4 py-3 font-medium">Updated</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-zinc-100">
+          <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
             {result.items.map((product) => (
-              <tr key={product.id} className="hover:bg-zinc-50">
+              <tr key={product.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-800/60">
                 <td className="px-4 py-3">
-                  <code className="text-xs text-zinc-700">{product.sku}</code>
+                  <code className="text-xs text-zinc-700 dark:text-zinc-300">{product.sku}</code>
                 </td>
                 <td className="px-4 py-3">
                   <Link
                     href={`/products/${product.id}`}
-                    className="font-medium text-zinc-900 hover:underline"
+                    className="font-medium text-zinc-900 hover:underline dark:text-zinc-100"
                   >
                     {product.name}
                   </Link>
                   {product.material ? (
-                    <p className="text-xs text-zinc-500">{product.material}</p>
+                    <p className="text-xs text-zinc-500 dark:text-zinc-400">{product.material}</p>
                   ) : null}
                 </td>
                 <td className="px-4 py-3">
                   <ProductTypeBadge type={product.productType} />
                 </td>
-                <td className="px-4 py-3 text-zinc-600">
+                <td className="px-4 py-3 text-zinc-600 dark:text-zinc-300">
                   {product.category?.name ?? "—"}
                 </td>
                 <td className="px-4 py-3">
@@ -176,10 +176,10 @@ async function ProductsList({ searchParams }: { searchParams: Search }) {
                     archived={!!product.archivedAt}
                   />
                 </td>
-                <td className="px-4 py-3 text-zinc-600">
+                <td className="px-4 py-3 text-zinc-600 dark:text-zinc-300">
                   {formatPrice(product.priceEur as string | number | null, product.currency)}
                 </td>
-                <td className="px-4 py-3 text-zinc-600">
+                <td className="px-4 py-3 text-zinc-600 dark:text-zinc-300">
                   {formatProductDate(product.updatedAt)}
                 </td>
               </tr>
@@ -188,7 +188,7 @@ async function ProductsList({ searchParams }: { searchParams: Search }) {
         </table>
       </div>
 
-      <div className="flex items-center justify-between text-sm text-zinc-500">
+      <div className="flex items-center justify-between text-sm text-zinc-500 dark:text-zinc-400 dark:text-zinc-400">
         <span>
           {result.total} product{result.total === 1 ? "" : "s"} · page {result.page} of{" "}
           {result.pageCount}
@@ -229,7 +229,7 @@ export default async function ProductsPage({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold tracking-tight">Products</h2>
-          <p className="text-sm text-zinc-500">
+          <p className="text-sm text-zinc-500 dark:text-zinc-400">
             Catalogue of custom-made and off-the-shelf packaging products
           </p>
         </div>

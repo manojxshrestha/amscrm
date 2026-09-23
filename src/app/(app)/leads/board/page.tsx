@@ -10,15 +10,15 @@ import { cn } from "@/lib/utils";
 export const dynamic = "force-dynamic";
 
 export default async function LeadsBoardPage() {
-  await requirePermission("leads.view");
-  const columns = await getPipelineBoard();
+  const user = await requirePermission("leads.view");
+  const columns = await getPipelineBoard(20, user);
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold tracking-tight">Pipeline board</h2>
-          <p className="text-sm text-zinc-500">Open leads by stage</p>
+          <p className="text-sm text-zinc-500 dark:text-zinc-400">Open leads by stage</p>
         </div>
         <div className="flex gap-2">
           <Link href="/leads" className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
@@ -45,7 +45,7 @@ export default async function LeadsBoardPage() {
               </div>
               <div className="space-y-2">
                 {items.length === 0 ? (
-                  <p className="rounded-md border border-dashed border-zinc-200 p-3 text-center text-xs text-zinc-400">
+                  <p className="rounded-md border border-dashed border-zinc-200 p-3 text-center text-xs text-zinc-400 dark:border-zinc-700">
                     Empty
                   </p>
                 ) : (
@@ -53,7 +53,7 @@ export default async function LeadsBoardPage() {
                     <Link key={lead.id} href={`/leads/${lead.id}`}>
                       <Card className="transition-colors hover:border-zinc-300">
                         <CardHeader className="pb-1 p-3">
-                          <CardTitle className="text-xs font-medium leading-snug text-zinc-900">
+                          <CardTitle className="text-xs font-medium leading-snug text-zinc-900 dark:text-zinc-100">
                             {lead.title}
                           </CardTitle>
                         </CardHeader>
@@ -86,7 +86,7 @@ export default async function LeadsBoardPage() {
 
 function BadgeCount({ count }: { count: number }) {
   return (
-    <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-xs tabular-nums text-zinc-600">
+    <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-xs tabular-nums text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
       {count}
     </span>
   );

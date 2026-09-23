@@ -33,6 +33,7 @@ export const GET = createApiHandler(async (req: NextRequest) => {
   const summary = await buildDashboardSummary(principal, {
     roles: sessionUser.roles ?? [],
     environment: process.env.NODE_ENV ?? "development",
+    userId: sessionUser.id,
   });
 
   return apiSuccess(summary, requestId);

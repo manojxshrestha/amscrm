@@ -12,8 +12,9 @@ import type {
   UpdateTaskInput,
 } from "@/lib/tasks/schemas";
 import { notify } from "@/lib/notifications/service";
+import { applyScope, type ScopeActor } from "@/lib/rbac/scope";
 
-export type TaskActor = { id: string };
+export type TaskActor = ScopeActor & { id: string };
 
 export type Paged<T> = {
   items: T[];
@@ -95,10 +96,13 @@ async function assertRelated(
 
 /* ---------- list / get ---------- */
 
-export async function listTasks(query: ListTasksQuery): Promise<Paged<TaskListItem>> {
+export async function listTasks(
+  query: ListTasksQuery,
+  scope?: ScopeActor,
+): Promise<Paged<TaskListItem>> {
   const { page, pageSize, q, status, priority, assignedToId, leadId, customerId, quoteId, orderId, ticketId, dueBefore, sort, dir } = query;
 
-  const where: Prisma.TaskWhereInput = {
+  const baseWhere: Prisma.TaskWhereInput = {
     deletedAt: null,
     ...(status && { status }),
     ...(priority && { priority }),
@@ -109,8 +113,9 @@ export async function listTasks(query: ListTasksQuery): Promise<Paged<TaskListIt
     ...(orderId && { orderId }),
     ...(ticketId && { ticketId }),
     ...(dueBefore && { dueDate: { lte: dueBefore } }),
-    ...(q && { title: { contains: q, mode: "insensitive" } }),
+    ...(q && { title: { contains: q, mode: "insensitive" as const } }),
   };
+  const where = applyScope(baseWhere, scope, "tasks");
 
   const [total, items] = await Promise.all([
     prisma.task.count({ where }),
@@ -126,9 +131,9 @@ export async function listTasks(query: ListTasksQuery): Promise<Paged<TaskListIt
   return { items, total, page, limit: pageSize, pageCount: Math.ceil(total / pageSize) };
 }
 
-export async function getTask(id: string): Promise<TaskDetail> {
+export async function getTask(id: string, scope?: ScopeActor): Promise<TaskDetail> {
   const task = await prisma.task.findFirst({
-    where: { id, deletedAt: null },
+    where: applyScope({ id, deletedAt: null }, scope, "tasks"),
     include: taskDetailInclude,
   });
   if (!task) throw new NotFoundError("Task not found");
@@ -175,8 +180,12 @@ export async function createTask(input: CreateTaskInput, actor: TaskActor): Prom
   return task;
 }
 
-export async function updateTask(id: string, input: UpdateTaskInput): Promise<TaskDetail> {
-  const existing = await getTask(id);
+export async function updateTask(
+  id: string,
+  input: UpdateTaskInput,
+  scope?: ScopeActor,
+): Promise<TaskDetail> {
+  const existing = await getTask(id, scope);
   if (input.assignedToId) await assertUserActive(input.assignedToId);
 
   return prisma.task.update({
@@ -192,8 +201,8 @@ export async function updateTask(id: string, input: UpdateTaskInput): Promise<Ta
   });
 }
 
-export async function deleteTask(id: string): Promise<void> {
-  const existing = await getTask(id);
+export async function deleteTask(id: string, scope?: ScopeActor): Promise<void> {
+  const existing = await getTask(id, scope);
   await prisma.task.update({ where: { id: existing.id }, data: { deletedAt: new Date() } });
 }
 
@@ -204,7 +213,7 @@ export async function changeTaskStatus(
   input: ChangeTaskStatusInput,
   actor: TaskActor,
 ): Promise<TaskDetail> {
-  const existing = await getTask(id);
+  const existing = await getTask(id, actor);
   if (!isTaskStatus(existing.status)) {
     throw new ValidationError("Task has an unknown current status");
   }
@@ -233,15 +242,15 @@ export async function addTaskComment(
   input: AddTaskCommentInput,
   actor: TaskActor,
 ): Promise<TaskDetail> {
-  const existing = await getTask(id);
+  const existing = await getTask(id, actor);
   await prisma.taskComment.create({
     data: { taskId: existing.id, body: input.body, userId: actor.id },
   });
-  return getTask(id);
+  return getTask(id, actor);
 }
 
 export async function deleteTaskComment(taskId: string, commentId: string, actor: TaskActor): Promise<void> {
-  const task = await getTask(taskId);
+  const task = await getTask(taskId, actor);
   const comment = await prisma.taskComment.findFirst({ where: { id: commentId, taskId: task.id } });
   if (!comment) throw new NotFoundError("Comment not found");
   if (comment.userId !== actor.id) throw new ValidationError("You can only delete your own comments");
@@ -250,12 +259,18 @@ export async function deleteTaskComment(taskId: string, commentId: string, actor
 
 /* ---------- counts (dashboard) ---------- */
 
-export async function countOpenTasks(): Promise<number> {
-  return prisma.task.count({
-    where: { deletedAt: null, status: { notIn: ["completed", "cancelled"] } },
-  });
+export async function countOpenTasks(scope?: ScopeActor): Promise<number> {
+  const baseWhere: Prisma.TaskWhereInput = {
+    deletedAt: null,
+    status: { notIn: ["completed", "cancelled"] },
+  };
+  return prisma.task.count({ where: applyScope(baseWhere, scope, "tasks") });
 }
 
-export async function countPendingTasks(): Promise<number> {
-  return prisma.task.count({ where: { deletedAt: null, status: "todo" } });
+export async function countPendingTasks(scope?: ScopeActor): Promise<number> {
+  const baseWhere: Prisma.TaskWhereInput = {
+    deletedAt: null,
+    status: "todo",
+  };
+  return prisma.task.count({ where: applyScope(baseWhere, scope, "tasks") });
 }

@@ -33,6 +33,9 @@ export const LEAD_SOURCES = [
   "email",
   "event",
   "walk_in",
+  "facebook",
+  "whatsapp",
+  "instagram",
   "other",
 ] as const;
 

@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 export const GET = createApiHandler(async (req: NextRequest) => {
   const requestId = getRequestId(req);
-  await requirePermission("quotations.view");
+  const user = await requirePermission("quotations.view");
 
   const url = new URL(req.url);
   const parsed = listQuotesQuerySchema.safeParse(Object.fromEntries(url.searchParams));
@@ -19,7 +19,7 @@ export const GET = createApiHandler(async (req: NextRequest) => {
     throw new ValidationError("Invalid query", z.treeifyError(parsed.error));
   }
 
-  const result = await listQuotes(parsed.data);
+  const result = await listQuotes(parsed.data, user);
   return apiSuccess(result, requestId);
 });
 
@@ -33,6 +33,6 @@ export const POST = createApiHandler(async (req: NextRequest) => {
     throw new ValidationError("Invalid quotation data", z.treeifyError(parsed.error));
   }
 
-  const quote = await createQuote(parsed.data, { id: actor.id });
+  const quote = await createQuote(parsed.data, actor);
   return apiSuccess(quote, requestId, { status: 201 });
 });

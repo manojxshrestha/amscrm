@@ -22,6 +22,6 @@ export const PATCH = createApiHandler(async (req: NextRequest, ctx: Params) => {
     throw new ValidationError("Invalid assignment data", z.treeifyError(parsed.error));
   }
 
-  const quote = await assignQuote(id, parsed.data, { id: actor.id });
+  const quote = await assignQuote(id, parsed.data, actor);
   return apiSuccess(quote, requestId);
 });

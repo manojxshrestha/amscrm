@@ -5,10 +5,8 @@ import { useState } from "react";
 
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { inputClass } from "@/components/ui/form-controls";
 import { TICKET_PRIORITIES, TICKET_SOURCES } from "@/lib/tickets/constants";
-
-const inputClass =
-  "h-9 w-full rounded-md border border-zinc-200 bg-white px-3 text-sm focus:border-zinc-400 focus:outline-none";
 
 const priorityLabels: Record<string, string> = {
   low: "Low",
@@ -88,18 +86,18 @@ export function TicketForm({
   return (
     <form onSubmit={onSubmit} className="max-w-2xl space-y-4">
       {error ? (
-        <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+        <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
           {error}
         </div>
       ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="block space-y-1 text-sm sm:col-span-2">
-          <span className="font-medium text-zinc-700">Subject *</span>
+          <span className="font-medium text-zinc-700 dark:text-zinc-300">Subject *</span>
           <input name="subject" required defaultValue={initial?.subject ?? ""} className={inputClass} />
         </label>
         <label className="block space-y-1 text-sm">
-          <span className="font-medium text-zinc-700">Priority</span>
+          <span className="font-medium text-zinc-700 dark:text-zinc-300">Priority</span>
           <select name="priority" defaultValue={initial?.priority ?? "medium"} className={inputClass}>
             {TICKET_PRIORITIES.map((p) => (
               <option key={p} value={p}>
@@ -109,7 +107,7 @@ export function TicketForm({
           </select>
         </label>
         <label className="block space-y-1 text-sm">
-          <span className="font-medium text-zinc-700">Source</span>
+          <span className="font-medium text-zinc-700 dark:text-zinc-300">Source</span>
           <select
             name="source"
             defaultValue={initial?.source ?? "internal"}
@@ -124,7 +122,7 @@ export function TicketForm({
           </select>
         </label>
         <label className="block space-y-1 text-sm">
-          <span className="font-medium text-zinc-700">Assignee</span>
+          <span className="font-medium text-zinc-700 dark:text-zinc-300">Assignee</span>
           <select name="assignedToId" defaultValue={initial?.assignedToId ?? ""} className={inputClass}>
             <option value="">Unassigned</option>
             {users.map((u) => (
@@ -135,7 +133,7 @@ export function TicketForm({
           </select>
         </label>
         <label className="block space-y-1 text-sm">
-          <span className="font-medium text-zinc-700">Customer</span>
+          <span className="font-medium text-zinc-700 dark:text-zinc-300">Customer</span>
           <select name="customerId" defaultValue={initial?.customerId ?? ""} className={inputClass}>
             <option value="">None</option>
             {customers.map((c) => (
@@ -148,7 +146,7 @@ export function TicketForm({
       </div>
 
       <label className="block space-y-1 text-sm">
-        <span className="font-medium text-zinc-700">Description</span>
+        <span className="font-medium text-zinc-700 dark:text-zinc-300">Description</span>
         <textarea
           name="description"
           rows={4}
@@ -158,7 +156,7 @@ export function TicketForm({
       </label>
 
       <label className="block space-y-1 text-sm">
-        <span className="font-medium text-zinc-700">Internal notes</span>
+        <span className="font-medium text-zinc-700 dark:text-zinc-300">Internal notes</span>
         <textarea
           name="internalNotes"
           rows={3}

@@ -13,8 +13,9 @@ import type {
   UpdateContactInput,
   UpdateCustomerInput,
 } from "@/lib/customers/schemas";
+import { applyScope, type ScopeActor } from "@/lib/rbac/scope";
 
-export type CustomerActor = {
+export type CustomerActor = ScopeActor & {
   id: string;
 };
 
@@ -65,8 +66,11 @@ function addressInput(
   };
 }
 
-export async function listCustomers(query: ListCustomersQuery): Promise<Paged<CustomerListItem>> {
-  const where: Prisma.CustomerWhereInput = {
+export async function listCustomers(
+  query: ListCustomersQuery,
+  scope?: ScopeActor,
+): Promise<Paged<CustomerListItem>> {
+  const baseWhere: Prisma.CustomerWhereInput = {
     deletedAt: null,
     ...(query.includeArchived ? {} : { archivedAt: null }),
     ...(query.status ? { status: query.status } : {}),
@@ -83,6 +87,7 @@ export async function listCustomers(query: ListCustomersQuery): Promise<Paged<Cu
         }
       : {}),
   };
+  const where = applyScope(baseWhere, scope, "customers");
 
   const [total, items] = await Promise.all([
     prisma.customer.count({ where }),
@@ -104,9 +109,9 @@ export async function listCustomers(query: ListCustomersQuery): Promise<Paged<Cu
   };
 }
 
-export async function getCustomer(id: string) {
+export async function getCustomer(id: string, scope?: ScopeActor) {
   const customer = await prisma.customer.findFirst({
-    where: { id, deletedAt: null },
+    where: applyScope({ id, deletedAt: null }, scope, "customers"),
     include: {
       assignedTo: { select: userSelect },
       createdBy: { select: userSelect },
@@ -165,8 +170,7 @@ export async function createCustomer(input: CreateCustomerInput, actor: Customer
 }
 
 export async function updateCustomer(id: string, input: UpdateCustomerInput, actor: CustomerActor) {
-  await getCustomer(id);
-  void actor;
+  await getCustomer(id, actor);
 
   const data: Prisma.CustomerUpdateInput = {};
   if (input.name !== undefined) data.name = input.name;
@@ -194,7 +198,7 @@ export async function updateCustomer(id: string, input: UpdateCustomerInput, act
   }
 
   if (Object.keys(data).length === 0) {
-    return getCustomer(id);
+    return getCustomer(id, actor);
   }
 
   return prisma.customer.update({
@@ -213,7 +217,7 @@ export async function changeCustomerStatus(
   input: ChangeCustomerStatusInput,
   actor: CustomerActor,
 ) {
-  const customer = await getCustomer(id);
+  const customer = await getCustomer(id, actor);
   if (!isCustomerStatus(input.status)) {
     throw new ValidationError("Invalid status");
   }
@@ -243,7 +247,7 @@ export async function changeCustomerStatus(
 }
 
 export async function assignCustomer(id: string, input: AssignCustomerInput, actor: CustomerActor) {
-  const customer = await getCustomer(id);
+  const customer = await getCustomer(id, actor);
 
   if (input.assignedToId) {
     const assignee = await prisma.user.findFirst({
@@ -284,7 +288,7 @@ export async function addCustomerActivity(
   input: CreateCustomerActivityInput,
   actor: CustomerActor,
 ) {
-  await getCustomer(id);
+  await getCustomer(id, actor);
   return prisma.customerActivity.create({
     data: {
       customerId: id,
@@ -297,8 +301,8 @@ export async function addCustomerActivity(
   });
 }
 
-export async function listCustomerActivities(id: string) {
-  await getCustomer(id);
+export async function listCustomerActivities(id: string, scope?: ScopeActor) {
+  await getCustomer(id, scope);
   return prisma.customerActivity.findMany({
     where: { customerId: id },
     orderBy: { createdAt: "desc" },
@@ -307,8 +311,8 @@ export async function listCustomerActivities(id: string) {
   });
 }
 
-export async function createContact(customerId: string, input: CreateContactInput) {
-  await getCustomer(customerId);
+export async function createContact(customerId: string, input: CreateContactInput, scope?: ScopeActor) {
+  await getCustomer(customerId, scope);
 
   return prisma.$transaction(async (tx) => {
     if (input.isPrimary) {
@@ -333,11 +337,16 @@ export async function createContact(customerId: string, input: CreateContactInpu
   });
 }
 
-export async function updateContact(contactId: string, input: UpdateContactInput) {
+export async function updateContact(
+  contactId: string,
+  input: UpdateContactInput,
+  scope?: ScopeActor,
+) {
   const existing = await prisma.contact.findFirst({ where: { id: contactId } });
   if (!existing) {
     throw new NotFoundError("Contact not found");
   }
+  await getCustomer(existing.customerId, scope);
 
   return prisma.$transaction(async (tx) => {
     if (input.isPrimary === true) {
@@ -364,20 +373,22 @@ export async function updateContact(contactId: string, input: UpdateContactInput
   });
 }
 
-export async function deleteContact(contactId: string) {
+export async function deleteContact(contactId: string, scope?: ScopeActor) {
   const existing = await prisma.contact.findFirst({ where: { id: contactId } });
   if (!existing) {
     throw new NotFoundError("Contact not found");
   }
+  await getCustomer(existing.customerId, scope);
   await prisma.contact.delete({ where: { id: contactId } });
 }
 
-export async function countActiveCustomers(): Promise<number> {
+export async function countActiveCustomers(scope?: ScopeActor): Promise<number> {
+  const baseWhere: Prisma.CustomerWhereInput = {
+    deletedAt: null,
+    archivedAt: null,
+    status: "active",
+  };
   return prisma.customer.count({
-    where: {
-      deletedAt: null,
-      archivedAt: null,
-      status: "active",
-    },
+    where: applyScope(baseWhere, scope, "customers"),
   });
 }

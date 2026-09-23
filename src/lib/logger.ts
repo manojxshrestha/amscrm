@@ -8,7 +8,7 @@ const isTest = env.NODE_ENV === "test";
 export const logger = pino({
   level: isTest ? "silent" : env.LOG_LEVEL,
   base: {
-    app: "amsbox-crm",
+    app: "ams-lynk",
     env: env.NODE_ENV,
   },
   redact: {

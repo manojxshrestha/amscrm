@@ -22,15 +22,15 @@ export const PATCH = createApiHandler(async (req: NextRequest, ctx: Params) => {
     throw new ValidationError("Invalid item data", z.treeifyError(parsed.error));
   }
 
-  const order = await updateOrderItem(id, parsed.data, { id: actor.id });
+  const order = await updateOrderItem(id, parsed.data, actor);
   return apiSuccess(order, requestId);
 });
 
 export const DELETE = createApiHandler(async (req: NextRequest, ctx: Params) => {
   const requestId = getRequestId(req);
-  await requirePermission("orders.update");
+  const user = await requirePermission("orders.update");
   const { id } = await ctx.params;
 
-  const order = await deleteOrderItem(id);
+  const order = await deleteOrderItem(id, user);
   return apiSuccess(order, requestId);
 });

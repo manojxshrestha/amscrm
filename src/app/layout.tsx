@@ -14,8 +14,8 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "AMS Box CRM",
-    template: "%s · AMS Box CRM",
+    default: "AMS Lynk",
+    template: "%s · AMS Lynk",
   },
   description: "Internal CRM and business management platform for AMS Box Cyprus",
 };
@@ -25,6 +25,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      suppressHydrationWarning
     >
       <head>
         <script
