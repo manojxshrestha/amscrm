@@ -1,107 +1,288 @@
 # AMS Lynk
 
-Internal CRM and business management platform for AMS Box Cyprus (packaging company).
+Internal CRM and business management platform for a packaging company.
 
-## Stack
+It centralises leads, customers, products, quotations, orders, staff, attendance, leave, tasks, tickets, reports, notifications, documents, audit logs, and a social messaging inbox (Facebook / WhatsApp / Instagram) in one permission-aware web app.
 
-- Next.js 16 (App Router) + TypeScript
-- Tailwind CSS 4 + shadcn-style UI primitives
-- PostgreSQL 16 + Prisma
-- Pino structured logging
-- Vitest (unit/API tests)
-- Docker Compose (Postgres + MinIO for local development)
+---
 
-## Requirements
+## Features
 
-- Node.js 22+
-- npm 10+
-- Docker + Docker Compose (for database and file storage)
+| Module | What you can do |
+|--------|-----------------|
+| **Dashboard** | Permission-aware widgets: pipeline, follow-ups, quotes, orders, staff, tickets |
+| **Leads / Enquiries** | Create, assign, track status, log activities, schedule follow-ups, board view |
+| **Customers** | Companies & contacts, timeline, linked leads/quotes/orders, status & assignment |
+| **Products** | Catalogue with categories, custom/off-the-shelf specs, files, status |
+| **Quotations** | Quote builder, pricing, revisions, status workflow, convert to order |
+| **Orders** | Lifecycle (new → production → ready → delivered), items, history, convert from quote |
+| **Staff** | Directory, departments, employment profile |
+| **Attendance** | Self check-in/out, admin corrections with audit trail, late/early metrics |
+| **Leave** | Request, approve/reject, self-cancel, history |
+| **Tasks & Tickets** | Assign, priority, status transitions, comments |
+| **Reports** | 15 reports (sales, operations, customers, staff) with CSV export |
+| **Notifications** | In-app bell with unread count for assignments and status changes |
+| **Documents** | Upload/manage files linked to business records |
+| **Social inbox** | Inbound Facebook / Instagram / WhatsApp messages → conversations → leads |
+| **Audit logs** | Immutable trail of logins, status changes, approvals, admin actions |
+| **Admin** | Users, roles, permission-based RBAC |
 
-## Getting started
+---
+
+## Tech stack
+
+- **Frontend:** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4
+- **Backend:** Next.js Route Handlers, Zod validation, service layer
+- **Database:** PostgreSQL 16 + Prisma ORM
+- **Auth:** NextAuth (credentials) with JWT sessions
+- **AuthZ:** Permission-based RBAC (not role-name hardcoding)
+- **Logging:** Pino (structured JSON in production)
+- **Tests:** Vitest (unit/API), Playwright (E2E)
+- **Local infra:** Docker Compose (Postgres + MinIO) — or native Postgres
+
+---
+
+## Prerequisites
+
+- **Node.js 22+** and **npm 10+**
+- **PostgreSQL 16+** (Docker Compose or a local/native install)
+- Optional: **Docker + Docker Compose** for full local stack
+- Optional: **MinIO** (S3-compatible) if you use object storage instead of local disk
+
+---
+
+## Installation
+
+### 1. Clone and install
 
 ```bash
-# 1. Install dependencies
+git clone https://github.com/manojxshrestha/amscrm.git
+cd amscrm
 npm install
+```
 
-# 2. Configure environment
+### 2. Configure environment
+
+```bash
 cp .env.example .env.local
+```
 
-# 3. Start PostgreSQL + MinIO
+Edit `.env.local` at minimum:
+
+| Variable | Required | Notes |
+|----------|----------|--------|
+| `DATABASE_URL` | Yes | e.g. `postgresql://amsbox:amsbox@localhost:5432/amsbox_crm` |
+| `AUTH_SECRET` | Yes | `openssl rand -base64 32` |
+| `NEXT_PUBLIC_APP_URL` | Yes | `http://localhost:3000` in development |
+| `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` | Yes | First admin created on seed |
+| `WEBSITE_WEBHOOK_SECRET` | For site integration | `openssl rand -hex 32` (min 32 chars) |
+| `META_APP_SECRET` | For social inbox | Meta app secret (signature verification) |
+| `META_WEBHOOK_VERIFY_TOKEN` | For social inbox | Random string ≥ 8 chars (webhook handshake) |
+| `CRON_SECRET` | Optional | Bearer token for `/api/jobs/reminders` (min 16 chars) |
+| `FILE_STORAGE_DRIVER` | Yes | `local` (default) or S3-compatible settings |
+
+**Never commit `.env.local`.** It is gitignored. Never put real secrets in `.env.example`.
+
+### 3. Start PostgreSQL
+
+**Option A — Docker Compose (recommended for local dev):**
+
+```bash
 docker compose up -d postgres minio
+```
 
-# 4. Apply database migrations + seed roles/users
-npm run db:deploy
-npm run db:seed
+**Option B — Native PostgreSQL:**
 
-# 5. Run the dev server
+Create a database and user matching `DATABASE_URL`, for example:
+
+```sql
+CREATE USER amsbox WITH PASSWORD 'amsbox' CREATEDB;
+CREATE DATABASE amsbox_crm OWNER amsbox;
+```
+
+### 4. Migrate and seed
+
+```bash
+npm run db:deploy    # apply all migrations
+npm run db:seed      # permissions, roles, admin user
+```
+
+For local schema changes during development:
+
+```bash
+npm run db:migrate   # create + apply a dev migration
+npm run db:generate  # regenerate Prisma client after schema edits
+```
+
+### 5. Run the app
+
+```bash
 npm run dev
 ```
 
-Open http://localhost:3000 — redirected to `/login`. Health check at `/api/health`.
+Open **http://localhost:3000** — you will be redirected to `/login`.
 
-Default seeded admin (change via `.env.local` before seeding):
+Health check: **http://localhost:3000/api/health**
 
-- Email: `admin@amsbox.local`
-- Password: `ChangeMe123!`
+---
 
+## First login
+
+Default seeded admin (change password in `.env.local` **before** first seed, or update the user later):
+
+- **Email:** `admin@amsbox.local`
+- **Password:** `ChangeMe123!`
+
+After login you land on the **Dashboard**. Use the sidebar to move between modules.
+
+### Keyboard shortcuts
+
+| Shortcut | Action |
+|----------|--------|
+| `Ctrl` / `Cmd` + `K` | Open full-screen search |
+| `f` | Browser full screen (YouTube-style; ignored while typing) |
+| `Esc` | Close search / exit full screen |
+| `Ctrl` / `Cmd` + `/` | Toggle dark / light theme |
+
+### Sidebar
+
+- **Hide sidebar:** panel icon next to **AMS Lynk** (persists across reloads)
+- **Show sidebar:** panel icon in the header when hidden
+- Sections: main links, **Operations**, **Administration**, **System**
+
+---
+
+## Using the app
+
+### Leads pipeline
+
+1. **Leads → New lead** (or receive a website/social enquiry)
+2. Qualify, assign, add activities and **follow-ups**
+3. Move status: New → Contacted → Qualified → … → Won / Lost
+4. Convert to customer when won
+
+### Quotations → Orders
+
+1. **Quotations → New quotation** — add line items, pricing, taxes, expiry
+2. Send → negotiate → **Accept**
+3. **Convert to order** — order inherits items and pricing
+4. Track order status through production and delivery
+
+### Staff & attendance
+
+- Employees: **Attendance → Check in / Check out**
+- Managers/admins: correct records (audited), approve leave
+- **Leave → New request** → manager approves/rejects → employee notified
+
+### Social inbox (Facebook / WhatsApp / Instagram)
+
+1. Set `META_APP_SECRET` and `META_WEBHOOK_VERIFY_TOKEN` in `.env.local`
+2. Point Meta’s webhook at:
+   - `GET  https://<your-host>/api/integrations/meta/webhook` (verification handshake)
+   - `POST https://<your-host>/api/integrations/meta/webhook` (messages)
+3. Local development needs a public URL (e.g. ngrok / Cloudflare Tunnel)
+4. Inbound messages appear under **Inbox**; unmatched phones auto-create a lead
+
+Permissions: `messages.view` / `messages.manage` (granted to admin, sales, read-only roles by default).
+
+### Website enquiry webhook
+
+Public form data can create leads via:
+
+```http
+POST /api/integrations/enquiry
+```
+
+Protected by HMAC-SHA256 (`x-enquiry-signature` + `x-enquiry-timestamp`), rate limiting, idempotency, and duplicate detection. Secret: `WEBSITE_WEBHOOK_SECRET`.
+
+---
 
 ## Scripts
 
 | Command | Description |
 |---------|-------------|
-| `npm run dev` | Start development server |
+| `npm run dev` | Development server |
 | `npm run build` | Production build |
-| `npm start` | Start production server |
-| `npm run lint` | ESLint |
-| `npm run format` | Prettier write |
-| `npm run format:check` | Prettier check |
-| `npm run typecheck` | TypeScript (`tsc --noEmit`) |
-| `npm test` | Vitest run |
-| `npm run test:watch` | Vitest watch |
+| `npm start` | Serve production build |
+| `npm run lint` / `npm run lint:fix` | ESLint |
+| `npm run format` / `npm run format:check` | Prettier |
+| `npm run typecheck` | TypeScript check (`tsc --noEmit`) |
+| `npm test` | Run Vitest suite |
+| `npm run test:watch` | Vitest watch mode |
+| `npm run test:e2e` | Playwright E2E |
 | `npm run db:generate` | Generate Prisma client |
-| `npm run db:migrate` | Create/apply dev migration |
-| `npm run db:deploy` | Apply migrations (prod/staging) |
-| `npm run db:studio` | Prisma Studio |
-| `npm run db:seed` | Seed permissions, roles, admin user |
+| `npm run db:migrate` | Dev migration (create + apply) |
+| `npm run db:deploy` | Apply migrations (staging/production) |
+| `npm run db:push` | Push schema without migration (use with care) |
+| `npm run db:studio` | Prisma Studio (DB GUI) |
+| `npm run db:seed` | Seed permissions, roles, admin |
 
-## Docker (full stack)
+---
+
+## Testing
 
 ```bash
-docker compose --profile full up --build
+npm run typecheck
+npm run lint
+npm test
 ```
+
+Coverage includes auth/RBAC, leads/customers/quotes/orders scoping (IDOR), pricing, webhooks, attendance/leave, notifications, audit, social message parsing, and UI component tests.
+
+---
 
 ## Project structure
 
 ```
 src/
-  app/           # App Router pages, API routes, error boundaries
-  components/    # UI primitives and layout components
-  lib/           # env, logger, prisma, errors, api helpers, utils
-prisma/          # schema + migrations
+  app/                 # App Router pages + API route handlers
+    (app)/             # Authenticated app shell (dashboard, CRM, admin…)
+    (auth)/            # Login
+    api/               # REST-style JSON APIs
+  components/          # UI components (layout, domain, ui primitives)
+  hooks/               # Client hooks (search, fullscreen, sidebar, tables)
+  lib/                 # env, prisma, rbac, services, schemas, utils
+  proxy.ts             # Middleware: auth + public paths + security headers
+prisma/
+  schema.prisma        # Data model
+  migrations/          # SQL migrations
+  seed.ts              # Roles, permissions, admin user
+scripts/               # backup-db.sh, restore-db.sh, healthcheck.sh
+docker-compose.yml     # Local Postgres + MinIO
+docker-compose.prod.yml# Production overlay
+DEPLOYMENT.md          # Production deploy / backup / restore runbook
+AGENTS.md              # Product & architecture specification
 ```
 
-## Environment
+---
 
-See `.env.example`. Never commit real secrets. `.env.local` is gitignored.
+## Production
 
-## Phase status
+See **[DEPLOYMENT.md](./DEPLOYMENT.md)** for the full runbook (deploy, migrate, seed, backup, restore, health checks, rollback).
 
-- **Phase 1 (Foundation)** — complete
-- **Phase 3 (Auth & RBAC)** — complete: NextAuth credentials, JWT sessions, permission catalog, route protection (`src/proxy.ts`), login UI, seed data
-- **Phase 4 (Dashboard)** — complete: permission-aware nav/sidebar, dashboard service + `/api/dashboard/summary`, widget states (ok/empty/unavailable/forbidden), loading/error boundaries
-- **Phase 5 (Leads / Enquiries)** — complete: Lead/LeadActivity/FollowUp schema + migration, leads service + CRUD/status/assign/activities APIs, follow-ups API, list/board/detail/new UI, configurable statuses, soft delete/archive, dashboard lead widgets; 83 tests pass
-- **Phase 6 (Customers)** — complete: Customer/Contact/CustomerActivity schema + migration, customers service + CRUD/status/assign/activities APIs, contacts API, list/detail/new UI, timeline, linked leads, nav + dashboard module flags
-- **Phase 7 (Products)** — complete: ProductCategory/Product/ProductSpecification/ProductFile schema + migration, products service + CRUD/status APIs, categories API, specs/files APIs, list/detail/new UI, admin-managed categories (not hard-coded), flexible JSONB + key/value specs, nav + dashboard module flags
-- **Phase 8 (Quotations)** — complete: Quote/QuoteItem/QuoteRevision/QuoteActivity schema + migration, quotation service with server-side pricing, status workflow with transitions + revision snapshots, items/assign/activities/revisions/archive APIs, list/detail/new UI with quote builder, configurable statuses, soft archive, nav + dashboard `quotes_awaiting` widget
-- **Phase 9 (Orders)** — complete: Order/OrderItem/OrderStatusHistory schema + migration, orders service with pricing + convert-quote-to-order, status workflow with transitions + immutable history, items/assign/archive/convert APIs, list/detail/new UI, configurable statuses, soft archive, nav + dashboard `orders_production` widget
-- **Phase 10 (Staff)** — complete: Department/Staff/Attendance/LeaveType/LeaveRequest schema + migration, staff service with attendance correction audit + leave approval workflow, staff/departments/attendance/leave-types/leave APIs, staff/attendance/leave UI with loading/empty states, nav availability, dashboard `pending_leave` widget
-- **Phase 11 (Tasks & Tickets)** — complete: Task/TaskComment/Ticket/TicketComment schema + migration, task/ticket services with status transition guards + comments, tasks/tickets CRUD/status/comments APIs, list/detail/new/edit UI with loading/empty states, nav availability, dashboard `open_tickets` + `pending_tasks` widgets
-- **Phase 12 (Reports)** — complete: report catalog (15 reports across sales/operations/customers/staff) with per-report module permissions, date-range filters, `GET /api/reports` + `GET /api/reports/[key]` (JSON + CSV export via `reports.export`), `/reports` index + `/reports/[key]` viewer with table/empty/loading states, nav availability
-- **Phase 13 (Website Integration)** — complete: `POST /api/integrations/enquiry` public webhook with HMAC-SHA256 signature + 5-min replay window (`x-enquiry-signature` / `x-enquiry-timestamp`), in-memory per-IP rate limit (10/min), zod payload validation (email-or-phone required, honeypot drop), `WebhookEvent` idempotency (unique key → replay returns original lead), 24h email duplicate detection, auto-created website lead with activity; `WEBSITE_WEBHOOK_SECRET` env + migration `20260922080000_integrations` (unapplied)
-- **Phase 14 (Notifications)** — complete: `Notification` schema + migration `20260922090000_notifications` (unapplied), in-app notification service (`notify`/`notifyMany` best-effort, list/unread/mark-read/mark-all-read), `GET /api/notifications` + `PATCH /[id]` + `POST /read-all` (own rows only, no IDOR), `/notifications` screen with unread filter + pagination + mark-all, header bell with unread badge, nav entry; events wired: lead/task/ticket/order assignment, order status change, quote accepted/rejected, leave requested (managers) / approved / rejected. Email/Slack channels deferred (assumption: in-app only for now).
-- **Phase 15 (Security & Audit)** — complete: immutable `AuditLog` schema + migration `20260922100000_audit_logs` (unapplied; no update/delete APIs), audit service (`recordAudit` best-effort append-only) + `GET /api/audit` (`audit.view`), `/audit` viewer with action/search filters + pagination + loading state, nav entry; events wired: login success/failure, lead status/assignment, quote status, order status, leave approve/reject, attendance correction, website webhook accepted/rejected; security headers hardened (CSP, HSTS, frame-ancestors none, etc.) in `next.config.ts`
-- **Phase 16 (Testing)** — complete: unit tests for auth public-path middleware logic (`src/lib/auth/public-paths.ts`, extracted from `src/proxy.ts`), webhook service (honeypot drop, idempotent replay via P2002, email duplicate detection, no-email skip) with mocked Prisma, notification service ownership/IDOR + mark-all scoping with mocked Prisma, RBAC role-seed security tests (catalog-only grants, read-only/employee/admin privilege boundaries); plus existing coverage (schemas, transitions, pricing, signature, rate limits, RBAC checks, nav, reports, dashboard, api/errors/password/utils, badges, health)
-- **Phase 17 (Production)** — complete: `docker-compose.prod.yml` (required secrets via env, no published DB/MinIO ports, healthcheck-gated app), `scripts/backup-db.sh` (gzip pg_dump + retention), `scripts/restore-db.sh` (confirmed destructive restore), `scripts/healthcheck.sh` (`/api/health` probe), production env section in `.env.example`, `DEPLOYMENT.md` (deploy/migrate/seed/backup/restore/monitoring/rollback runbook); structured logging already pino JSON in prod with redaction; migrations remain manual (Docker unavailable here — never applied)
-- **Social inbox (Facebook / WhatsApp / Instagram)** — complete: `Conversation` + `SocialMessage` schema + migration `20260923120000_social_inbox`, Meta webhook `GET|POST /api/integrations/meta/webhook` (verify-token handshake + `X-Hub-Signature-256` + rate limit), parsers for Messenger/Instagram/WhatsApp Cloud API, phone match → lead/customer else auto-lead (`source: facebook|whatsapp|instagram`), `/inbox` + `/inbox/[id]`, `GET|PATCH /api/messages` (`messages.view` / `messages.manage`), `message.received` notifications, nav + audit `webhook.social_message` / `conversation.updated`. Env: `META_APP_SECRET`, `META_WEBHOOK_VERIFY_TOKEN`. Outbound replies from CRM deferred.
-- All phases in `AGENTS.md` are now implemented
+Overview:
 
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile full up -d --build
+```
+
+Required production secrets (compose refuses to start without them): strong `POSTGRES_PASSWORD`, `AUTH_SECRET`, `WEBSITE_WEBHOOK_SECRET`, public `NEXT_PUBLIC_APP_URL`, MinIO credentials. Database and MinIO ports are **not** published in production.
+
+Backup / restore helpers:
+
+```bash
+./scripts/backup-db.sh
+./scripts/restore-db.sh   # destructive — confirmation required
+./scripts/healthcheck.sh
+```
+
+---
+
+## Security notes
+
+- Permission check on every protected API route (frontend checks are not enough)
+- Soft delete / archive for business history (no casual hard deletes)
+- Audit log is append-only (no update/delete APIs)
+- Webhook signatures + rate limiting on public endpoints
+- Security headers (CSP, HSTS, frame-ancestors, etc.) in `next.config.ts`
+- Secrets only via environment variables — never in the repo
